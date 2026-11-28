@@ -56,7 +56,7 @@ class Settings:
 
 
 def load_settings() -> Settings:
-    own = tuple(s.strip() for s in (os.getenv("OWN_COMPANY_NAMES") or "株式会社サンプル設備工業").split("|") if s.strip())
+    own = tuple(s.strip() for s in (os.getenv("OWN_COMPANY_NAMES") or "").split("|") if s.strip())
     return Settings(
         mock_mode=_bool("MOCK_MODE", False),
         llm_provider=(os.getenv("LLM_PROVIDER") or "anthropic").strip().lower(),

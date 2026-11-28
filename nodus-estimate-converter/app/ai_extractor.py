@@ -19,7 +19,6 @@ import email.policy
 import json
 import logging
 import re
-import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Optional, Protocol
@@ -54,7 +53,11 @@ class InputDoc:
 # 入力の受け取り
 # ---------------------------------------------------------------------------
 def _decode_text(raw: bytes) -> str:
-    for enc in ("utf-8-sig", "cp932", "iso-2022-jp", "euc-jp"):
+    # ISO-2022-JP は7ビットなので UTF-8 としても読めてしまう。エスケープ列があれば先に試す
+    encodings = ["utf-8-sig", "cp932", "euc-jp"]
+    if b"\x1b$B" in raw or b"\x1b$@" in raw:
+        encodings.insert(0, "iso-2022-jp")
+    for enc in encodings:
         try:
             return raw.decode(enc)
         except UnicodeDecodeError:
@@ -180,40 +183,48 @@ def _clean_str(v: Optional[str]) -> Optional[str]:
     return v or None
 
 
+# 画面の入力欄と同じ長さの上限。超えたら切り詰めずに空にして、メモに残す（切り詰めると別の値を作ってしまうため）
+HEADER_LIMITS = {"customer_name": 100, "contact_person": 100, "subject": 200, "delivery_date": 100, "delivery_place": 200}
+HEADER_LABELS = {"customer_name": "お客様名", "contact_person": "ご担当者", "subject": "件名", "delivery_date": "納期", "delivery_place": "納入場所"}
+ITEM_LIMITS = {"name": 200, "quantity": 32, "unit": 16, "note": 200}
+ITEM_LABELS = {"name": "品名", "quantity": "数量", "unit": "単位", "note": "書き添え"}
+REMARKS_LIMIT = 1000
+
+
+def _limit(v: Optional[str], limit: int, label: str, notes: list[str]) -> Optional[str]:
+    v = _clean_str(v)
+    if v is not None and len(v) > limit:
+        notes.append(f"{label}が長すぎるため、読み取り結果を使いませんでした。")
+        return None
+    return v
+
+
 def finalize(result: ExtractionResult) -> ExtractionResult:
     """読み取り結果の後始末。値を作り出すことはしない（空白の除去、範囲外の自信値の丸め、危ない下書きの除去だけ）。"""
+    notes = [n for n in (_clean_str(x) for x in result.unreadable_notes) if n][:20]
     items = []
-    for it in result.items:
-        name, qty, unit = _clean_str(it.name), _clean_str(it.quantity), _clean_str(it.unit)
-        if name is None and qty is None and unit is None:
+    for no, it in enumerate(result.items, start=1):
+        vals = {k: _limit(getattr(it, k), lim, f"{no}行目の{ITEM_LABELS[k]}", notes) for k, lim in ITEM_LIMITS.items()}
+        if vals["name"] is None and vals["quantity"] is None and vals["unit"] is None:
             continue
-        items.append(
-            it.model_copy(
-                update={
-                    "name": name,
-                    "quantity": qty,
-                    "unit": unit,
-                    "note": _clean_str(it.note),
-                    "confidence": min(max(it.confidence, 0.0), 1.0),
-                }
-            )
-        )
-    notes = list(result.unreadable_notes)
-    remarks = _clean_str(result.remarks_draft)
+        uncertain = list(it.uncertain_fields)
+        for k in ("name", "quantity", "unit"):
+            # 長すぎて空にした欄は「自信がない」扱いにする
+            if vals[k] is None and getattr(it, k) is not None and k not in uncertain:
+                uncertain.append(k)
+        conf = it.confidence if it.confidence == it.confidence else 0.0  # NaN は 0
+        items.append(it.model_copy(update={**vals, "uncertain_fields": uncertain, "confidence": min(max(conf, 0.0), 1.0)}))
+    header = {k: _limit(getattr(result, k), lim, HEADER_LABELS[k], notes) for k, lim in HEADER_LIMITS.items()}
+    header_uncertain = list(dict.fromkeys(result.header_uncertain_fields))
+    for k in HEADER_LIMITS:
+        if header[k] is None and getattr(result, k) is not None and k not in header_uncertain:
+            header_uncertain.append(k)
+    remarks = _limit(result.remarks_draft, REMARKS_LIMIT, "備考の下書き", notes)
     if remarks and _MONEY_RE.search(remarks):
         remarks = None
         notes.append("備考の下書きに金額が含まれていたため、使いませんでした。")
     return result.model_copy(
-        update={
-            "customer_name": _clean_str(result.customer_name),
-            "contact_person": _clean_str(result.contact_person),
-            "subject": _clean_str(result.subject),
-            "delivery_date": _clean_str(result.delivery_date),
-            "delivery_place": _clean_str(result.delivery_place),
-            "items": items,
-            "remarks_draft": remarks,
-            "unreadable_notes": notes,
-        }
+        update={**header, "header_uncertain_fields": header_uncertain, "items": items, "remarks_draft": remarks, "unreadable_notes": notes}
     )
 
 
@@ -464,7 +475,10 @@ class MockExtractor:
             if item is not None:
                 res.items.append(item)
         if companies:
+            # 見本モードの決まり：本文で最後に出てくる会社名（ふつうは署名）。候補が複数なら自信なしにする
             res.customer_name = companies[-1]
+            if len(set(companies)) > 1:
+                res.header_uncertain_fields.append("customer_name")
         if res.customer_name is None:
             res.unreadable_notes.append("注文した会社の名前が見つかりませんでした。")
         return res
@@ -510,17 +524,22 @@ class MockExtractor:
 # ---------------------------------------------------------------------------
 # 切り替え
 # ---------------------------------------------------------------------------
+def mock_reason(settings: Settings) -> Optional[str]:
+    """見本モードになる理由。本番の読み取り係を使うなら None。"""
+    if settings.mock_mode:
+        return "設定で見本モードになっています。"
+    if settings.llm_provider == "anthropic":
+        return None if settings.anthropic_api_key else "読み取りサービスの鍵が設定されていないため、見本モードで動いています。"
+    if settings.llm_provider == "openai":
+        return None if settings.openai_api_key else "読み取りサービスの鍵が設定されていないため、見本モードで動いています。"
+    return f"読み取りサービスの指定（LLM_PROVIDER={settings.llm_provider}）が分からないため、見本モードで動いています。"
+
+
 def get_extractor(settings: Settings) -> tuple[Extractor, Optional[str]]:
     """使う読み取り係と、見本モードになった理由（無ければ None）を返す。"""
-    mock = MockExtractor(settings.samples_dir, settings.own_company_names)
-    if settings.mock_mode:
-        return mock, "設定で見本モードになっています。"
+    reason = mock_reason(settings)
+    if reason is not None:
+        return MockExtractor(settings.samples_dir, settings.own_company_names), reason
     if settings.llm_provider == "anthropic":
-        if not settings.anthropic_api_key:
-            return mock, "読み取りサービスの鍵が設定されていないため、見本モードで動いています。"
         return AnthropicExtractor(settings.anthropic_api_key, settings.anthropic_model, settings.anthropic_effort, settings.anthropic_fallbacks), None
-    if settings.llm_provider == "openai":
-        if not settings.openai_api_key:
-            return mock, "読み取りサービスの鍵が設定されていないため、見本モードで動いています。"
-        return OpenAIExtractor(settings.openai_api_key, settings.openai_model), None
-    return mock, f"読み取りサービスの指定（LLM_PROVIDER={settings.llm_provider}）が分からないため、見本モードで動いています。"
+    return OpenAIExtractor(settings.openai_api_key, settings.openai_model), None

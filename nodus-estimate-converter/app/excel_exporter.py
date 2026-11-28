@@ -115,6 +115,20 @@ def _put(ws: Worksheet, ref: str, value) -> None:
     ws[ref].value = value
 
 
+def _put_text(ws: Worksheet, ref: str, value: Optional[str]) -> None:
+    """お客様名・品名など、注文から来た文字を入れる。"=" などで始まっても数式にはしない（文字として保存）。"""
+    _put(ws, ref, value)
+    if isinstance(value, str):
+        ws[ref].data_type = "s"
+
+
+def _put_formula(ws: Worksheet, ref: str, formula: str) -> None:
+    """このツールが作った金額の数式だけを入れる。"""
+    if not formula.startswith("="):
+        raise ValueError(formula)
+    _put(ws, ref, formula)
+
+
 def safe_filename(customer: Optional[str], issue_date: date) -> str:
     name = re.sub(r'[\\/:*?"<>|\r\n\t]', "", (customer or "").strip())[:40]
     parts = ["見積書"] + ([name] if name else []) + [issue_date.strftime("%Y%m%d")]
@@ -160,10 +174,11 @@ def export_estimate(
     }
     for name, spec in template_map.fields.items():
         v = values.get(name)
-        if isinstance(v, str):
-            v = v.strip()
-            v = f"{spec.prefix}{v}{spec.suffix}" if v else None
-        _put(ws, spec.cell, v)
+        if isinstance(v, str) or v is None:
+            v = (v or "").strip()
+            _put_text(ws, spec.cell, f"{spec.prefix}{v}{spec.suffix}" if v else None)
+        else:
+            _put(ws, spec.cell, v)
 
     # 明細
     col = template_map.columns
@@ -175,22 +190,22 @@ def export_estimate(
             continue
         line = result.lines[i]
         _put(ws, f"{col['no']}{r}", i + 1)
-        _put(ws, f"{col['name']}{r}", line.name)
-        _put(ws, f"{col['spec']}{r}", line.spec)
+        _put_text(ws, f"{col['name']}{r}", line.name)
+        _put_text(ws, f"{col['spec']}{r}", line.spec)
         _put(ws, f"{col['quantity']}{r}", line.quantity)
-        _put(ws, f"{col['unit']}{r}", line.master_unit or line.unit)  # 単価表の品目は、同じ単位と確かめたうえで単価表の書き方にそろえる
+        _put_text(ws, f"{col['unit']}{r}", line.master_unit or line.unit)  # 単価表の品目は、同じ単位と確かめたうえで単価表の書き方にそろえる
         _put(ws, f"{col['unit_price']}{r}", line.unit_price)
-        _put(ws, f"{col['amount']}{r}", f"=ROUNDDOWN(ROUND({col['quantity']}{r}*{col['unit_price']}{r},6),0)")
+        _put_formula(ws, f"{col['amount']}{r}", f"=ROUNDDOWN(ROUND({col['quantity']}{r}*{col['unit_price']}{r},6),0)")
 
     # 合計
     t = template_map.totals
     amount_col = col["amount"]
-    _put(ws, t["subtotal"], f"=SUM({amount_col}{template_map.first_row}:{amount_col}{template_map.last_row})")
+    _put_formula(ws, t["subtotal"], f"=SUM({amount_col}{template_map.first_row}:{amount_col}{template_map.last_row})")
     _put(ws, t["tax_rate"], result.tax_rate)
-    _put(ws, t["tax"], f"=ROUNDDOWN(ROUND({t['subtotal']}*{t['tax_rate']},6),0)")
-    _put(ws, t["total"], f"={t['subtotal']}+{t['tax']}")
+    _put_formula(ws, t["tax"], f"=ROUNDDOWN(ROUND({t['subtotal']}*{t['tax_rate']},6),0)")
+    _put_formula(ws, t["total"], f"={t['subtotal']}+{t['tax']}")
     if template_map.headline_total:
-        _put(ws, template_map.headline_total, f"={t['total']}")
+        _put_formula(ws, template_map.headline_total, f"={t['total']}")
 
     wb.calculation.fullCalcOnLoad = True  # 開いたときに Excel に計算し直させる
     buf = io.BytesIO()

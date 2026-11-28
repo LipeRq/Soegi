@@ -14,8 +14,9 @@ from urllib.parse import quote
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
 
-from .ai_extractor import ExtractionError, get_extractor, load_input
+from .ai_extractor import ExtractionError, get_extractor, load_input, mock_reason
 from .calculator import MasterError, PriceMaster, calculate_estimate, header_from_extraction, lines_from_extraction
 from .config import load_settings
 from .excel_exporter import ExportError, TemplateMap, export_estimate, safe_filename
@@ -88,11 +89,12 @@ def index() -> FileResponse:
 
 @app.get("/api/config")
 def config() -> dict:
-    _, mock_reason = get_extractor(settings)
+    reason = mock_reason(settings)
     master = masters.get()
     return {
-        "mock": mock_reason is not None,
-        "mock_reason": mock_reason,
+        "mock": reason is not None,
+        "mock_reason": reason,
+        "confidence_threshold": settings.confidence_threshold,
         "tax_rate": str(settings.tax_rate),
         "max_lines": _template_map().rows,
         "max_upload_mb": round(settings.max_upload_bytes / 1024 / 1024),
@@ -132,7 +134,11 @@ async def extract(file: Optional[UploadFile] = File(None), text: Optional[str] =
         raise HTTPException(400, str(e)) from e
 
     master = masters.get()
-    req = EstimateRequest(header=header_from_extraction(extraction), lines=lines_from_extraction(extraction, master))
+    try:
+        req = EstimateRequest(header=header_from_extraction(extraction), lines=lines_from_extraction(extraction, master))
+    except ValidationError as e:  # finalize で長さなどは整えているが、念のため 500 にしない
+        log.warning("extraction did not fit the form: %s", e)
+        raise HTTPException(400, "読み取り結果をうまく画面に並べられませんでした。手で入力するか、もう一度お試しください。") from e
     result = _calculate(req)
     return {
         "mock": mock_reason is not None,

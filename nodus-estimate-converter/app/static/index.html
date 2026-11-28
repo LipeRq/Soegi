@@ -9,53 +9,60 @@
   static/vendor に置いて読み込む。社内LANだけの環境やネットが不安定な現場でも画面が崩れないようにするため。
 -->
 <script src="/static/vendor/tailwindcss-browser-4.1.11.js"></script>
+<style>
+  /* 色はここだけで決める（Tailwind の色名もこの値を指す） */
+  :root {
+    --ink: #1f2328; --sub: #5c6066; --line: #d4d1ca; --paper: #f4f3ef;
+    --accent: #1d4e89; --accent-dark: #163d6c;
+    --warn: #c62828; --warn-bg: #fdeceb; --ok: #2e6b34; --ok-bg: #ecf5ec;
+  }
+</style>
 <style type="text/tailwindcss">
-  @theme {
-    --color-ink: #1f2328;
-    --color-sub: #5c6066;
-    --color-line: #d4d1ca;
-    --color-paper: #f4f3ef;
-    --color-accent: #1d4e89;
-    --color-accent-dark: #163d6c;
-    --color-warn: #c62828;
-    --color-warn-bg: #fdeceb;
-    --color-ok: #2e6b34;
-    --color-ok-bg: #ecf5ec;
+  @theme inline {
+    --color-ink: var(--ink);
+    --color-sub: var(--sub);
+    --color-line: var(--line);
+    --color-paper: var(--paper);
+    --color-accent: var(--accent);
+    --color-warn: var(--warn);
+    --color-warn-bg: var(--warn-bg);
+    --color-ok: var(--ok);
+    --color-ok-bg: var(--ok-bg);
     --font-sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "IPAPGothic", sans-serif;
   }
 </style>
 <style>
   html { font-size: 16px; }
   body { -webkit-font-smoothing: antialiased; }
-  .field { width: 100%; border: 1px solid var(--color-line); border-radius: 6px; padding: 8px 10px; background: #fff; font-size: 16px; line-height: 1.4; color: var(--color-ink); }
-  .field:focus { outline: 3px solid #9cbbe3; outline-offset: 0; border-color: var(--color-accent); }
-  .need { border: 2px solid var(--color-warn) !important; background: var(--color-warn-bg); }
+  .field { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; background: #fff; font-size: 16px; line-height: 1.4; color: var(--ink); }
+  .field:focus { outline: 3px solid #9cbbe3; outline-offset: 0; border-color: var(--accent); }
+  .need { border: 2px solid var(--warn) !important; background: var(--warn-bg); }
   .need:focus { outline-color: #f1a7a3; }
   .cellbox.need { border-radius: 6px; padding: 4px 6px; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 18px; border-radius: 8px; font-weight: 600; font-size: 16px; cursor: pointer; }
-  .btn-primary { background: var(--color-accent); color: #fff; }
-  .btn-primary:hover { background: var(--color-accent-dark); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-dark); }
   .btn-primary:disabled { background: #b8bcc2; color: #f4f4f4; cursor: not-allowed; }
-  .btn-plain { background: #fff; color: var(--color-ink); border: 1px solid var(--color-line); }
+  .btn-plain { background: #fff; color: var(--ink); border: 1px solid var(--line); }
   .btn-plain:hover { background: #f0efea; }
-  .btn-small { min-height: 36px; padding: 0 12px; font-size: 14px; font-weight: 600; }
+  .btn-small { min-height: 36px; padding: 0 12px; font-size: 14px; font-weight: 600; white-space: nowrap; }
   .stepno { width: 34px; height: 34px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; flex: none; }
-  .step-todo .stepno { background: #e3e1db; color: var(--color-sub); }
-  .step-now .stepno, .step-done .stepno { background: var(--color-accent); color: #fff; }
+  .step-todo .stepno { background: #e3e1db; color: var(--sub); }
+  .step-now .stepno, .step-done .stepno { background: var(--accent); color: #fff; }
   .step-todo .stephint { display: block; }
   .drop { border: 2px dashed #a9a59c; border-radius: 10px; background: #fff; }
-  .drop.over { border-color: var(--color-accent); background: #eef3fa; }
+  .drop.over { border-color: var(--accent); background: #eef3fa; }
   table.lines { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  table.lines th { font-size: 13px; font-weight: 600; color: var(--color-sub); text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--color-line); white-space: nowrap; }
+  table.lines th { font-size: 13px; font-weight: 600; color: var(--sub); text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   table.lines td { padding: 6px 6px; vertical-align: top; font-size: 15px; }
   table.lines tr.row td { border-top: 1px solid #e7e5df; }
-  table.lines tr.row.flag td:first-child { box-shadow: inset 4px 0 0 var(--color-warn); }
+  table.lines tr.row.flag td:first-child { box-shadow: inset 4px 0 0 var(--warn); }
   table.lines td.num, table.lines th.num { text-align: right; font-variant-numeric: tabular-nums; }
   table.lines tr.msg td { padding-top: 0; }
-  .issues li { color: var(--color-warn); font-size: 14px; line-height: 1.5; }
+  .issues li { color: var(--warn); font-size: 14px; line-height: 1.5; }
   .issues li::before { content: "▲ "; }
   .money { font-variant-numeric: tabular-nums; }
-  .spinner { width: 22px; height: 22px; border: 3px solid #c9d6e8; border-top-color: var(--color-accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
+  .spinner { width: 22px; height: 22px; border: 3px solid #c9d6e8; border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
   .src-pre { white-space: pre-wrap; word-break: break-all; font-size: 14px; line-height: 1.65; }
@@ -145,7 +152,7 @@
           <div class="mt-5 overflow-x-auto">
             <table class="lines" aria-label="明細">
               <colgroup>
-                <col style="width:30px"><col style="width:17%"><col><col style="width:74px"><col style="width:58px"><col style="width:76px"><col style="width:90px"><col style="width:84px">
+                <col style="width:30px"><col style="width:16%"><col><col style="width:74px"><col style="width:58px"><col style="width:76px"><col style="width:88px"><col style="width:104px">
               </colgroup>
               <thead><tr>
                 <th>行</th><th>注文の書き方</th><th>品目（単価表から選ぶ）</th><th>数量</th><th>単位</th><th class="num">単価</th><th class="num">金額</th><th></th>
@@ -271,6 +278,7 @@ function onExtracted(data, src) {
   state.req = data.request;
   state.result = data.result;
   state.nextId = state.req.lines.length + 1;
+  $("#exportBtn").textContent = "見積書のExcelを作る";
   const loaded = $("#loaded");
   loaded.textContent = `読み込んだ注文：${src.name}　別の注文を入れると、下の内容は入れ替わります。`;
   show(loaded, true);
@@ -294,11 +302,41 @@ function renderSource(data, src) {
     view.innerHTML = `<pre class="src-pre">${esc(data.text)}</pre>`;
   } else if (src.blob) {
     state.srcUrl = URL.createObjectURL(src.blob);
-    view.innerHTML = data.kind === "image"
-      ? `<a href="${state.srcUrl}" target="_blank" rel="noopener" class="text-sm text-accent underline">大きくして見る</a><img src="${state.srcUrl}" alt="届いたFAX" class="mt-2 w-full border border-line bg-white">`
-      : `<a href="${state.srcUrl}" target="_blank" rel="noopener" class="text-sm text-accent underline">別の画面で開く</a><iframe src="${state.srcUrl}" title="届いたPDF" class="mt-2 w-full h-[560px] border border-line bg-white"></iframe>`;
+    if (data.kind === "image") {
+      view.innerHTML = `<a href="${state.srcUrl}" target="_blank" rel="noopener" class="text-sm text-accent underline">大きくして見る</a><img src="${state.srcUrl}" alt="届いたFAX" class="mt-2 w-full border border-line bg-white">`;
+    } else {
+      view.innerHTML = `<a href="${state.srcUrl}" target="_blank" rel="noopener" class="text-sm text-accent underline">大きくして見る</a><div id="pdfPages" class="mt-2 space-y-2"></div>`;
+      renderPdf(src.blob, $("#pdfPages"));
+    }
   } else {
     view.textContent = "";
+  }
+}
+
+// PDF はページを画像にして見せる（ブラウザの PDF 表示が無い環境でも見えるように。pdf.js を同梱）
+async function renderPdf(blob, box) {
+  try {
+    const pdfjs = await import("/static/vendor/pdfjs/pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = "/static/vendor/pdfjs/pdf.worker.min.mjs";
+    const doc = await pdfjs.getDocument({
+      data: new Uint8Array(await blob.arrayBuffer()),
+      cMapUrl: "/static/vendor/pdfjs/cmaps/", cMapPacked: true,
+      standardFontDataUrl: "/static/vendor/pdfjs/standard_fonts/",
+    }).promise;
+    const pages = Math.min(doc.numPages, 5);
+    for (let i = 1; i <= pages; i++) {
+      const page = await doc.getPage(i);
+      const vp = page.getViewport({ scale: 1.6 });
+      const canvas = document.createElement("canvas");
+      canvas.width = vp.width; canvas.height = vp.height;
+      canvas.className = "w-full border border-line bg-white";
+      canvas.setAttribute("aria-label", `届いたPDFの${i}ページ目`);
+      box.appendChild(canvas);
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+    }
+    if (doc.numPages > pages) box.insertAdjacentHTML("beforeend", `<p class="text-sm text-sub">6ページ目からは「大きくして見る」で見てください。</p>`);
+  } catch (e) {
+    box.innerHTML = `<p class="text-base text-warn font-semibold">ここでは表示できませんでした。上の「大きくして見る」を押して見てください。</p>`;
   }
 }
 
@@ -371,6 +409,12 @@ function buildTable() {
   }
 }
 
+const measureCtx = document.createElement("canvas").getContext("2d");
+function textWidth(text, el) {
+  measureCtx.font = getComputedStyle(el).font;
+  return measureCtx.measureText(text).width;
+}
+
 function lineById(id) { return state.req.lines.find((l) => l.line_id === id); }
 
 function applyResult() {
@@ -397,9 +441,11 @@ function applyResult() {
     $('[data-out="price"]', tr).textContent = res.unit_price != null ? fmt(res.unit_price) : "";
     $('[data-out="amount"]', tr).textContent = res.amount != null ? fmt(res.amount) : "";
     $('[data-act="confirm"]', tr).hidden = !fields.has("row");
-    // 選んだ品目の名前が選択欄で切れても読めるよう、下に全部書く
-    $(".chosen", tr).textContent = res.price_source === "master" ? `${res.name} ${res.spec ?? ""}（${res.master_unit}）` : "";
-    $('[data-k="item"]', tr).title = $(".chosen", tr).textContent;
+    // 選んだ品目の名前が選択欄で切れるときだけ、下に全部書く
+    const sel = $('[data-k="item"]', tr);
+    const label = res.price_source === "master" ? sel.options[sel.selectedIndex]?.text || "" : "";
+    sel.title = label;
+    $(".chosen", tr).textContent = label && textWidth(label, sel) > sel.clientWidth - 36 ? label : "";
     const sugg = $(".sugg", tr);
     sugg.innerHTML = res.suggestions.length
       ? `<span class="text-xs text-sub self-center">候補：</span>` + res.suggestions.map((s) =>
@@ -479,12 +525,12 @@ async function calc() {
   }
 }
 
-// 担当者が欄を直したら、その欄は「見て確かめた」とみなす
+// 担当者が欄を直したら、その欄だけ「見て確かめた」とみなす。
+// 行全体の読み取りに自信がない（自信の値が基準より低い）行は、「確認した」を押すまで赤枠のまま。
 function touchLineField(line, field) {
-  if (line.uncertain_fields.includes(field)) {
-    line.uncertain_fields = line.uncertain_fields.filter((f) => f !== field);
-    line.confirmed = true;
-  }
+  if (!line.uncertain_fields.includes(field)) return;
+  line.uncertain_fields = line.uncertain_fields.filter((f) => f !== field);
+  if (line.uncertain_fields.length === 0 && line.confidence >= state.config.confidence_threshold) line.confirmed = true;
 }
 
 function onLineInput(e) {
@@ -582,6 +628,7 @@ async function exportExcel() {
     const done = $("#exportDone");
     done.textContent = `「${name}」を保存しました（ダウンロードの場所に入っています）。`;
     show(done, true);
+    btn.textContent = "もう一度Excelを作る";
     setStepState("step3", "done");
   } catch (e) {
     const err = $("#err3"); err.textContent = e.message; show(err, true);
@@ -613,6 +660,7 @@ $("#headerForm").addEventListener("input", onHeaderInput);
 $("#headerForm").addEventListener("click", onHeaderClick);
 $("#h_remarks").addEventListener("input", onHeaderInput);
 $("#exportBtn").addEventListener("click", exportExcel);
+window.addEventListener("resize", () => { clearTimeout(state.rz); state.rz = setTimeout(applyResult, 150); });
 init();
 </script>
 </body>

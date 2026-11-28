@@ -20,7 +20,7 @@ rmSync(outDir, { recursive: true, force: true });
 mkdirSync(excelDir, { recursive: true });
 
 const server = spawn('python', ['-m', 'uvicorn', 'app.main:app', '--port', String(PORT), '--log-level', 'warning'], {
-  cwd: base, env: { ...process.env, MOCK_MODE: 'true' }, stdio: 'inherit',
+  cwd: base, env: { ...process.env, MOCK_MODE: 'true', OWN_COMPANY_NAMES: '株式会社サンプル設備工業' }, stdio: 'inherit',
 });
 const stop = () => { try { server.kill(); } catch {} };
 process.on('exit', stop);
@@ -120,11 +120,17 @@ for (const vp of VIEWPORTS) {
 
   // 赤枠を直す：コンパネの数量、養生シートの品目・数量・単位
   await rowByText(page, 'コンパネ').locator('[data-k="quantity"]').fill('40');
+  await settle(page);
+  // 「約40」の行は読み取りの自信が低いので、数量を直しても「確認した」を押すまで赤枠が残る
+  check(await rowByText(page, 'コンパネ').locator('[data-act="confirm"]').isVisible(), `${vp.name}: 自信の低い行は数量を直しても「確認した」が要る`);
+  await rowByText(page, 'コンパネ').locator('[data-act="confirm"]').click();
   const yojo = rowByText(page, '養生シート');
   await yojo.locator('[data-pick]').first().click();
   await settle(page);
   await rowByText(page, '養生シート').locator('[data-k="quantity"]').fill('5');
   await rowByText(page, '養生シート').locator('[data-k="unit"]').fill('枚');
+  await settle(page);
+  await rowByText(page, '養生シート').locator('[data-act="confirm"]').click();
   await settle(page);
   await page.locator('#step2').scrollIntoViewIfNeeded();
   await shot(page, dir, '03_mail_fixed');
@@ -136,6 +142,11 @@ for (const vp of VIEWPORTS) {
   await settle(page);
   await page.locator('#step3').scrollIntoViewIfNeeded();
   await shot(page, dir, '04_mail_exported');
+  await page.hover('#exportBtn');
+  const bg = await page.$eval('#exportBtn', (b) => getComputedStyle(b).backgroundColor);
+  check(bg !== 'rgba(0, 0, 0, 0)', `${vp.name}: 保存後もボタンが見える（背景 ${bg}）`);
+  check((await page.locator('#exportBtn').innerText()).includes('もう一度'), `${vp.name}: 保存後のボタンは「もう一度Excelを作る」`);
+  await page.mouse.move(0, 0);
   check(/見積書_.+\.xlsx$/.test(name1), `${vp.name}: 保存名 ${name1}`);
 
   // 4) 手書きFAX → 赤枠（読み取りの自信が低い行・単価表にない品・担当者名）
@@ -162,7 +173,9 @@ for (const vp of VIEWPORTS) {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.click('[data-sample="order_03_printed.pdf"]');
   await page.waitForFunction(() => document.querySelector('#loaded').textContent.includes('order_03'));
+  await page.waitForSelector('#pdfPages canvas');
   await settle(page);
+  check(await page.locator('#pdfPages canvas').count() >= 1, `${vp.name}: PDFの原本がページの画像で見える`);
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, dir, '07_pdf_review');
   check(await bannerCount(page) === 0, `${vp.name}: 印字のPDFは赤枠なし`);

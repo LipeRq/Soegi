@@ -29,7 +29,7 @@ class ExtractedItem(BaseModel):
     name: Optional[str] = Field(None, description="品名・規格。書かれていたまま。読めなければ null")
     quantity: Optional[str] = Field(None, description="数量。書かれていた文字のまま（例: '20', '約30'）。無ければ null")
     unit: Optional[str] = Field(None, description="単位。書かれていたまま。無ければ null")
-    confidence: float = Field(1.0, ge=0.0, le=1.0, description="この行を正しく読めた自信（0〜1）")
+    confidence: float = Field(1.0, description="この行を正しく読めた自信（0〜1）。範囲外は ai_extractor.finalize で丸める")
     uncertain_fields: list[LineField] = Field(default_factory=list, description="自信のない欄")
     note: Optional[str] = Field(None, description="行の書き添え（例: 急ぎ）。書かれていたまま")
 
