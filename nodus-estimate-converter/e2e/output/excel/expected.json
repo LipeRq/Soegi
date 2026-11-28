@@ -1,0 +1,98 @@
+[
+  {
+    "file": "/home/user/Soegi/nodus-estimate-converter/e2e/output/excel/1280x800_mail_construction.xlsx",
+    "subtotal": "229076",
+    "tax": "22907",
+    "total": "251983",
+    "amounts": [
+      "57200",
+      "12360",
+      "6456",
+      "3560",
+      "66000",
+      "60500",
+      "19800",
+      "3200"
+    ],
+    "x_total": "251983",
+    "name": "見積書_山形中央建設株式会社_20261128.xlsx"
+  },
+  {
+    "file": "/home/user/Soegi/nodus-estimate-converter/e2e/output/excel/1280x800_fax_handwritten.xlsx",
+    "subtotal": "91800",
+    "tax": "9180",
+    "total": "100980",
+    "amounts": [
+      "29400",
+      "10200",
+      "6600",
+      "38000",
+      "7600"
+    ],
+    "x_total": "100980",
+    "name": "見積書_有限会社 村山電設_20261128.xlsx"
+  },
+  {
+    "file": "/home/user/Soegi/nodus-estimate-converter/e2e/output/excel/1280x800_pdf_printed.xlsx",
+    "subtotal": "155160",
+    "tax": "15516",
+    "total": "170676",
+    "amounts": [
+      "96800",
+      "23760",
+      "9600",
+      "18000",
+      "7000"
+    ],
+    "x_total": "170676",
+    "name": "見積書_東北ロジ運輸株式会社_20261128.xlsx"
+  },
+  {
+    "file": "/home/user/Soegi/nodus-estimate-converter/e2e/output/excel/1024x768_mail_construction.xlsx",
+    "subtotal": "229076",
+    "tax": "22907",
+    "total": "251983",
+    "amounts": [
+      "57200",
+      "12360",
+      "6456",
+      "3560",
+      "66000",
+      "60500",
+      "19800",
+      "3200"
+    ],
+    "x_total": "251983",
+    "name": "見積書_山形中央建設株式会社_20261128.xlsx"
+  },
+  {
+    "file": "/home/user/Soegi/nodus-estimate-converter/e2e/output/excel/1024x768_fax_handwritten.xlsx",
+    "subtotal": "91800",
+    "tax": "9180",
+    "total": "100980",
+    "amounts": [
+      "29400",
+      "10200",
+      "6600",
+      "38000",
+      "7600"
+    ],
+    "x_total": "100980",
+    "name": "見積書_有限会社 村山電設_20261128.xlsx"
+  },
+  {
+    "file": "/home/user/Soegi/nodus-estimate-converter/e2e/output/excel/1024x768_pdf_printed.xlsx",
+    "subtotal": "155160",
+    "tax": "15516",
+    "total": "170676",
+    "amounts": [
+      "96800",
+      "23760",
+      "9600",
+      "18000",
+      "7000"
+    ],
+    "x_total": "170676",
+    "name": "見積書_東北ロジ運輸株式会社_20261128.xlsx"
+  }
+]

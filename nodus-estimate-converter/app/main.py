@@ -128,7 +128,7 @@ async def extract(file: Optional[UploadFile] = File(None), text: Optional[str] =
 
     try:
         doc = load_input(filename, data, text)
-        extractor, mock_reason = get_extractor(settings)
+        extractor, reason = get_extractor(settings)
         extraction = extractor.extract(doc)
     except ExtractionError as e:
         raise HTTPException(400, str(e)) from e
@@ -141,8 +141,8 @@ async def extract(file: Optional[UploadFile] = File(None), text: Optional[str] =
         raise HTTPException(400, "読み取り結果をうまく画面に並べられませんでした。手で入力するか、もう一度お試しください。") from e
     result = _calculate(req)
     return {
-        "mock": mock_reason is not None,
-        "mock_reason": mock_reason,
+        "mock": reason is not None,
+        "mock_reason": reason,
         "filename": doc.filename,
         "kind": doc.kind,
         "text": doc.text if doc.kind == "text" else None,

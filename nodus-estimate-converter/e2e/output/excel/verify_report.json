@@ -1,0 +1,116 @@
+[
+  {
+    "file": "1280x800_mail_construction.xlsx",
+    "pass": true,
+    "formula_errors": [],
+    "excel_totals": {
+      "subtotal": "229076",
+      "tax": "22907",
+      "total": "251983"
+    },
+    "server_totals": {
+      "subtotal": "229076",
+      "tax": "22907",
+      "total": "251983"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "page_size": "595.304 x 841.89 pts (A4)",
+    "image": "1280x800_mail_construction.png"
+  },
+  {
+    "file": "1280x800_fax_handwritten.xlsx",
+    "pass": true,
+    "formula_errors": [],
+    "excel_totals": {
+      "subtotal": "91800",
+      "tax": "9180",
+      "total": "100980"
+    },
+    "server_totals": {
+      "subtotal": "91800",
+      "tax": "9180",
+      "total": "100980"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "page_size": "595.304 x 841.89 pts (A4)",
+    "image": "1280x800_fax_handwritten.png"
+  },
+  {
+    "file": "1280x800_pdf_printed.xlsx",
+    "pass": true,
+    "formula_errors": [],
+    "excel_totals": {
+      "subtotal": "155160",
+      "tax": "15516",
+      "total": "170676"
+    },
+    "server_totals": {
+      "subtotal": "155160",
+      "tax": "15516",
+      "total": "170676"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "page_size": "595.304 x 841.89 pts (A4)",
+    "image": "1280x800_pdf_printed.png"
+  },
+  {
+    "file": "1024x768_mail_construction.xlsx",
+    "pass": true,
+    "formula_errors": [],
+    "excel_totals": {
+      "subtotal": "229076",
+      "tax": "22907",
+      "total": "251983"
+    },
+    "server_totals": {
+      "subtotal": "229076",
+      "tax": "22907",
+      "total": "251983"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "page_size": "595.304 x 841.89 pts (A4)",
+    "image": "1024x768_mail_construction.png"
+  },
+  {
+    "file": "1024x768_fax_handwritten.xlsx",
+    "pass": true,
+    "formula_errors": [],
+    "excel_totals": {
+      "subtotal": "91800",
+      "tax": "9180",
+      "total": "100980"
+    },
+    "server_totals": {
+      "subtotal": "91800",
+      "tax": "9180",
+      "total": "100980"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "page_size": "595.304 x 841.89 pts (A4)",
+    "image": "1024x768_fax_handwritten.png"
+  },
+  {
+    "file": "1024x768_pdf_printed.xlsx",
+    "pass": true,
+    "formula_errors": [],
+    "excel_totals": {
+      "subtotal": "155160",
+      "tax": "15516",
+      "total": "170676"
+    },
+    "server_totals": {
+      "subtotal": "155160",
+      "tax": "15516",
+      "total": "170676"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "page_size": "595.304 x 841.89 pts (A4)",
+    "image": "1024x768_pdf_printed.png"
+  }
+]

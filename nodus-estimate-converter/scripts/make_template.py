@@ -158,7 +158,7 @@ def build() -> None:
     ws[f"A{rem}"] = "備考"
     ws[f"A{rem}"].font = f(9, True)
     ws.merge_cells(f"A{rem + 1}:G{rem + 4}")
-    ws[f"A{rem + 1}"].alignment = Alignment(wrap_text=True, vertical="top")
+    ws[f"A{rem + 1}"].alignment = Alignment(wrap_text=True, vertical="top", indent=1)
     ws[f"A{rem + 1}"].font = f(9)
     for r in range(rem + 1, rem + 5):
         for col in "ABCDEFG":

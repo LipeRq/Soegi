@@ -27,12 +27,27 @@ def _path(name: str, default: Path) -> Path:
     return p if p.is_absolute() else BASE_DIR / p
 
 
-def _decimal(name: str, default: str) -> Decimal:
-    raw = os.getenv(name) or default
+def _tax_rate(name: str, default: str) -> Decimal:
+    """消費税率。0 以上 1 未満、小数6桁まで（Excel の数式 ROUND(…,6) と1円単位で一致させるため）。"""
+    raw = (os.getenv(name) or default).strip()
     try:
-        return Decimal(raw.strip())
+        rate = Decimal(raw)
     except InvalidOperation as e:
         raise ValueError(f"{name} が数として読めません: {raw!r}") from e
+    if not rate.is_finite() or not (0 <= rate < 1) or rate.as_tuple().exponent < -6:
+        raise ValueError(f"{name} は 0 以上 1 未満、小数6桁までで書いてください（10% なら 0.10）: {raw!r}")
+    return rate
+
+
+def _ratio(name: str, default: str) -> float:
+    raw = (os.getenv(name) or default).strip()
+    try:
+        v = float(raw)
+    except ValueError as e:
+        raise ValueError(f"{name} が数として読めません: {raw!r}") from e
+    if not (0.0 <= v <= 1.0):
+        raise ValueError(f"{name} は 0〜1 で書いてください: {raw!r}")
+    return v
 
 
 @dataclass(frozen=True)
@@ -66,8 +81,8 @@ def load_settings() -> Settings:
         anthropic_fallbacks=_bool("ANTHROPIC_FALLBACKS", True),
         openai_api_key=os.getenv("OPENAI_API_KEY") or None,
         openai_model=os.getenv("OPENAI_MODEL") or "gpt-4.1",
-        tax_rate=_decimal("TAX_RATE", "0.10"),
-        confidence_threshold=float(os.getenv("CONFIDENCE_THRESHOLD") or "0.8"),
+        tax_rate=_tax_rate("TAX_RATE", "0.10"),
+        confidence_threshold=_ratio("CONFIDENCE_THRESHOLD", "0.8"),
         max_upload_bytes=int(float(os.getenv("MAX_UPLOAD_MB") or "10") * 1024 * 1024),
         master_path=_path("PRICE_MASTER_PATH", BASE_DIR / "data" / "price_master.csv"),
         template_path=_path("TEMPLATE_PATH", BASE_DIR / "data" / "template_estimate.xlsx"),
