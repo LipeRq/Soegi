@@ -1,0 +1,17 @@
+{
+  "customer_name": "有限会社 村山電設",
+  "contact_person": "斎藤",
+  "subject": null,
+  "delivery_date": "12/5（金）",
+  "delivery_place": "東根市神町 K様邸 新築",
+  "header_uncertain_fields": ["contact_person"],
+  "items": [
+    {"name": "VVF 2.0-2C", "quantity": "3", "unit": "巻", "confidence": 0.92, "uncertain_fields": [], "note": null},
+    {"name": "VVF 1.6-3C", "quantity": "1", "unit": "巻", "confidence": 0.45, "uncertain_fields": ["quantity"], "note": null},
+    {"name": "PF管 16", "quantity": "2", "unit": "巻", "confidence": 0.9, "uncertain_fields": [], "note": null},
+    {"name": "4t車 チャーター", "quantity": "1", "unit": "台", "confidence": 0.88, "uncertain_fields": [], "note": "12/5朝"},
+    {"name": "コンセント WN1512", "quantity": "20", "unit": "個", "confidence": 0.85, "uncertain_fields": [], "note": null}
+  ],
+  "remarks_draft": "このたびはご注文のご連絡をいただき、ありがとうございます。納期・数量にお間違いがないか、ご確認をお願いいたします。",
+  "unreadable_notes": ["2行目（VVF 1.6-3C）の数量がかすれていて、1 かどうかはっきりしません。", "担当者名の「斎」は「齋」の可能性があります。"]
+}

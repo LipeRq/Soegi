@@ -1,0 +1,6 @@
+[
+  {"file": "mail_01_construction.txt", "label": "メール（建設・現場の資材）"},
+  {"file": "mail_02_manufacturing.txt", "label": "メール（製造・部品の追加）"},
+  {"file": "fax_01_handwritten.png", "label": "FAX（手書き・電設材）"},
+  {"file": "order_03_printed.pdf", "label": "PDF（運輸会社の注文書）"}
+]

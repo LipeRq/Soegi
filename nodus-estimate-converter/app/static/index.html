@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>見積書づくり</title>
+<!--
+  Tailwind CSS は CDN（https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11）と同じファイルを
+  static/vendor に置いて読み込む。社内LANだけの環境やネットが不安定な現場でも画面が崩れないようにするため。
+-->
+<script src="/static/vendor/tailwindcss-browser-4.1.11.js"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --color-ink: #1f2328;
+    --color-sub: #5c6066;
+    --color-line: #d4d1ca;
+    --color-paper: #f4f3ef;
+    --color-accent: #1d4e89;
+    --color-accent-dark: #163d6c;
+    --color-warn: #c62828;
+    --color-warn-bg: #fdeceb;
+    --color-ok: #2e6b34;
+    --color-ok-bg: #ecf5ec;
+    --font-sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "IPAPGothic", sans-serif;
+  }
+</style>
+<style>
+  html { font-size: 16px; }
+  body { -webkit-font-smoothing: antialiased; }
+  .field { width: 100%; border: 1px solid var(--color-line); border-radius: 6px; padding: 8px 10px; background: #fff; font-size: 16px; line-height: 1.4; color: var(--color-ink); }
+  .field:focus { outline: 3px solid #9cbbe3; outline-offset: 0; border-color: var(--color-accent); }
+  .need { border: 2px solid var(--color-warn) !important; background: var(--color-warn-bg); }
+  .need:focus { outline-color: #f1a7a3; }
+  .cellbox.need { border-radius: 6px; padding: 4px 6px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 18px; border-radius: 8px; font-weight: 600; font-size: 16px; cursor: pointer; }
+  .btn-primary { background: var(--color-accent); color: #fff; }
+  .btn-primary:hover { background: var(--color-accent-dark); }
+  .btn-primary:disabled { background: #b8bcc2; color: #f4f4f4; cursor: not-allowed; }
+  .btn-plain { background: #fff; color: var(--color-ink); border: 1px solid var(--color-line); }
+  .btn-plain:hover { background: #f0efea; }
+  .btn-small { min-height: 36px; padding: 0 12px; font-size: 14px; font-weight: 600; }
+  .stepno { width: 34px; height: 34px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; flex: none; }
+  .step-todo .stepno { background: #e3e1db; color: var(--color-sub); }
+  .step-now .stepno, .step-done .stepno { background: var(--color-accent); color: #fff; }
+  .step-todo .stephint { display: block; }
+  .drop { border: 2px dashed #a9a59c; border-radius: 10px; background: #fff; }
+  .drop.over { border-color: var(--color-accent); background: #eef3fa; }
+  table.lines { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  table.lines th { font-size: 13px; font-weight: 600; color: var(--color-sub); text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--color-line); white-space: nowrap; }
+  table.lines td { padding: 6px 6px; vertical-align: top; font-size: 15px; }
+  table.lines tr.row td { border-top: 1px solid #e7e5df; }
+  table.lines tr.row.flag td:first-child { box-shadow: inset 4px 0 0 var(--color-warn); }
+  table.lines td.num, table.lines th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.lines tr.msg td { padding-top: 0; }
+  .issues li { color: var(--color-warn); font-size: 14px; line-height: 1.5; }
+  .issues li::before { content: "▲ "; }
+  .money { font-variant-numeric: tabular-nums; }
+  .spinner { width: 22px; height: 22px; border: 3px solid #c9d6e8; border-top-color: var(--color-accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+  .src-pre { white-space: pre-wrap; word-break: break-all; font-size: 14px; line-height: 1.65; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body class="bg-paper text-ink font-sans">
+
+<header class="bg-white border-b border-line">
+  <div class="max-w-[1240px] mx-auto px-4 h-14 flex items-center justify-between gap-4">
+    <h1 class="text-xl font-bold">見積書づくり</h1>
+    <p id="modeNote" class="text-sm text-sub" hidden></p>
+  </div>
+</header>
+
+<main class="max-w-[1240px] mx-auto px-4 py-5 space-y-5">
+
+  <!-- 1 注文を入れる -->
+  <section id="step1" class="step-now bg-white border border-line rounded-xl p-5">
+    <div class="flex items-center gap-3 mb-4">
+      <span class="stepno">1</span>
+      <h2 class="text-lg font-bold">注文を入れる</h2>
+    </div>
+
+    <div class="grid gap-4 lg:grid-cols-[1fr_340px]">
+      <label id="drop" class="drop flex flex-col items-center justify-center text-center px-4 py-7 cursor-pointer" for="fileInput">
+        <span class="text-lg font-bold">ここに注文のファイルを置く</span>
+        <span class="mt-1 text-sub">メール（.txt / .eml）・FAXの画像（.png / .jpg）・PDF</span>
+        <span class="btn btn-plain mt-4">ファイルを選ぶ</span>
+        <input id="fileInput" type="file" class="sr-only" accept=".txt,.eml,.png,.jpg,.jpeg,.pdf">
+      </label>
+
+      <div class="flex flex-col gap-3">
+        <details id="pasteBox" class="border border-line rounded-lg">
+          <summary class="cursor-pointer px-4 py-3 font-semibold">メールの文章を貼り付ける</summary>
+          <div class="px-4 pb-4">
+            <textarea id="pasteText" class="field" rows="6" aria-label="メールの文章"></textarea>
+            <button id="pasteBtn" class="btn btn-plain mt-2 w-full" type="button">この文章を読み取る</button>
+          </div>
+        </details>
+        <div id="sampleBox" hidden>
+          <p class="text-sm text-sub mb-2">見本で試す</p>
+          <div id="samples" class="flex flex-col gap-2"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="busy" class="mt-4 flex items-center gap-3 text-accent font-semibold" hidden role="status">
+      <span class="spinner"></span><span>読み取っています。少しお待ちください。</span>
+    </div>
+    <p id="err1" class="mt-4 text-warn font-semibold" role="alert" hidden></p>
+    <p id="loaded" class="mt-4 text-sub" hidden></p>
+  </section>
+
+  <!-- 2 赤い枠を直す -->
+  <section id="step2" class="step-todo bg-white border border-line rounded-xl p-5">
+    <div class="flex items-center gap-3">
+      <span class="stepno">2</span>
+      <h2 class="text-lg font-bold">赤い枠を直す</h2>
+    </div>
+    <p id="step2Hint" class="mt-3 text-sub">注文を入れると、読み取った内容がここに出ます。</p>
+
+    <div id="step2Body" class="mt-4" hidden>
+      <div id="banner" class="rounded-lg px-4 py-3 font-semibold" role="status"></div>
+      <ul id="readNotes" class="mt-2 text-sm text-sub list-disc pl-6" hidden></ul>
+
+      <div class="mt-4 grid gap-5 xl:grid-cols-[290px_1fr]">
+        <!-- 原本 -->
+        <aside class="xl:sticky xl:top-4 self-start">
+          <details id="srcBox" class="border border-line rounded-lg bg-paper" open>
+            <summary class="cursor-pointer px-4 py-3 font-semibold">届いた注文（原本）</summary>
+            <div id="srcView" class="px-3 pb-3 max-h-[300px] xl:max-h-[640px] overflow-auto"></div>
+          </details>
+        </aside>
+
+        <div class="min-w-0">
+          <!-- 宛先など -->
+          <div class="grid gap-x-4 gap-y-3 md:grid-cols-2" id="headerForm">
+            <div data-hf="customer_name"><label class="block text-sm font-semibold mb-1" for="h_customer_name">お客様名（宛先）</label><input id="h_customer_name" class="field" data-h="customer_name"><ul class="issues mt-1"></ul></div>
+            <div data-hf="contact_person"><label class="block text-sm font-semibold mb-1" for="h_contact_person">ご担当者</label><input id="h_contact_person" class="field" data-h="contact_person"><ul class="issues mt-1"></ul></div>
+            <div data-hf="subject"><label class="block text-sm font-semibold mb-1" for="h_subject">件名</label><input id="h_subject" class="field" data-h="subject"><ul class="issues mt-1"></ul></div>
+            <div data-hf="delivery_date"><label class="block text-sm font-semibold mb-1" for="h_delivery_date">納期</label><input id="h_delivery_date" class="field" data-h="delivery_date"><ul class="issues mt-1"></ul></div>
+            <div data-hf="delivery_place" class="md:col-span-2"><label class="block text-sm font-semibold mb-1" for="h_delivery_place">納入場所</label><input id="h_delivery_place" class="field" data-h="delivery_place"><ul class="issues mt-1"></ul></div>
+          </div>
+
+          <!-- 明細 -->
+          <div class="mt-5 overflow-x-auto">
+            <table class="lines" aria-label="明細">
+              <colgroup>
+                <col style="width:30px"><col style="width:17%"><col><col style="width:74px"><col style="width:58px"><col style="width:76px"><col style="width:90px"><col style="width:84px">
+              </colgroup>
+              <thead><tr>
+                <th>行</th><th>注文の書き方</th><th>品目（単価表から選ぶ）</th><th>数量</th><th>単位</th><th class="num">単価</th><th class="num">金額</th><th></th>
+              </tr></thead>
+              <tbody id="lineBody"></tbody>
+            </table>
+          </div>
+          <ul id="lineIssues" class="issues mt-2"></ul>
+          <button id="addLine" class="btn btn-plain btn-small mt-3" type="button">行を足す</button>
+
+          <!-- 合計 -->
+          <div class="mt-5 flex justify-end">
+            <dl class="w-full max-w-[340px] text-base">
+              <div class="flex justify-between py-1"><dt>小計</dt><dd id="tSub" class="money"></dd></div>
+              <div class="flex justify-between py-1"><dt id="tTaxLabel">消費税</dt><dd id="tTax" class="money"></dd></div>
+              <div class="flex justify-between py-2 border-t border-ink mt-1 text-xl font-bold"><dt>合計</dt><dd id="tTotal" class="money"></dd></div>
+              <p id="tNote" class="text-sm text-warn text-right" hidden>赤い枠の行は、まだ金額に入っていません。</p>
+            </dl>
+          </div>
+
+          <div class="mt-4">
+            <label class="block text-sm font-semibold mb-1" for="h_remarks">備考（見積書の下に載ります。下書きなので、必要なら直してください）</label>
+            <textarea id="h_remarks" class="field" rows="3" data-h="remarks"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 Excelを作る -->
+  <section id="step3" class="step-todo bg-white border border-line rounded-xl p-5">
+    <div class="flex items-center gap-3">
+      <span class="stepno">3</span>
+      <h2 class="text-lg font-bold">Excelを作る</h2>
+    </div>
+    <div class="mt-4 flex flex-wrap items-center gap-4">
+      <button id="exportBtn" class="btn btn-primary text-lg px-8 min-h-[52px]" type="button" disabled>見積書のExcelを作る</button>
+      <p id="exportHint" class="text-sub">赤い枠をすべて直すと押せます。</p>
+    </div>
+    <p id="exportDone" class="mt-3 text-ok font-semibold" role="status" hidden></p>
+    <p id="err3" class="mt-3 text-warn font-semibold" role="alert" hidden></p>
+  </section>
+</main>
+
+<script>
+"use strict";
+// お金の計算は画面ではしない。数量・単価・金額・合計はすべてサーバー（calculator.py）が決めた値を表示するだけ。
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const HEADER_FIELDS = ["customer_name", "contact_person", "subject", "delivery_date", "delivery_place"];
+const MANUAL = "__manual__";
+
+const state = { config: null, req: null, result: null, seq: 0, timer: null, nextId: 1, srcUrl: null };
+
+// 数字の文字列に3桁ごとの区切りを入れる（数としての計算はしない）
+function fmt(v) {
+  if (v === null || v === undefined || v === "") return "";
+  const [i, d] = String(v).split(".");
+  const intPart = i.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return d ? `${intPart}.${d}` : intPart;
+}
+const yen = (v) => (v === null || v === undefined ? "" : `${fmt(v)}円`);
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, opts);
+  if (!res.ok) {
+    let msg = "うまくいきませんでした。もう一度お試しください。";
+    try { const j = await res.json(); if (typeof j.detail === "string") msg = j.detail; } catch (_) {}
+    throw new Error(msg);
+  }
+  return res;
+}
+
+function show(el, on) { el.hidden = !on; }
+function setStepState(id, s) { const el = $("#" + id); el.classList.remove("step-todo", "step-now", "step-done"); el.classList.add("step-" + s); }
+
+// ---------------------------------------------------------------- 1 注文を入れる
+async function init() {
+  try {
+    state.config = await (await api("/api/config")).json();
+  } catch (e) { showErr1(e.message); return; }
+  const c = state.config;
+  if (c.mock) { const n = $("#modeNote"); n.textContent = "見本モード：読み取りは見本の結果です"; n.title = c.mock_reason || ""; show(n, true); }
+  if (c.samples.length) {
+    $("#samples").innerHTML = c.samples.map((s) => `<button type="button" class="btn btn-plain btn-small justify-start" data-sample="${esc(s.file)}">${esc(s.label)}</button>`).join("");
+    show($("#sampleBox"), true);
+  }
+}
+
+function showErr1(msg) { const e = $("#err1"); e.textContent = msg; show(e, !!msg); }
+
+async function readFile(file) {
+  if (!file) return;
+  const max = (state.config?.max_upload_mb || 10) * 1024 * 1024;
+  if (file.size > max) { showErr1(`ファイルが大きすぎます（${state.config.max_upload_mb}MBまで）。`); return; }
+  const form = new FormData();
+  form.append("file", file, file.name);
+  await extract(form, { name: file.name, blob: file });
+}
+
+async function readText(text) {
+  if (!text.trim()) { showErr1("メールの文章を貼り付けてください。"); return; }
+  const form = new FormData();
+  form.append("text", text);
+  await extract(form, { name: "貼り付けた文章", blob: null });
+}
+
+async function extract(form, src) {
+  showErr1("");
+  show($("#busy"), true);
+  try {
+    const data = await (await api("/api/extract", { method: "POST", body: form })).json();
+    onExtracted(data, src);
+  } catch (e) {
+    showErr1(e.message);
+  } finally {
+    show($("#busy"), false);
+  }
+}
+
+function onExtracted(data, src) {
+  state.req = data.request;
+  state.result = data.result;
+  state.nextId = state.req.lines.length + 1;
+  const loaded = $("#loaded");
+  loaded.textContent = `読み込んだ注文：${src.name}　別の注文を入れると、下の内容は入れ替わります。`;
+  show(loaded, true);
+  setStepState("step1", "done");
+  renderSource(data, src);
+  renderNotes(data.unreadable_notes || []);
+  renderHeader();
+  buildTable();
+  applyResult();
+  show($("#step2Hint"), false);
+  show($("#step2Body"), true);
+  $("#exportDone").hidden = true;
+  $("#err3").hidden = true;
+  $("#step2").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderSource(data, src) {
+  if (state.srcUrl) { URL.revokeObjectURL(state.srcUrl); state.srcUrl = null; }
+  const view = $("#srcView");
+  if (data.kind === "text") {
+    view.innerHTML = `<pre class="src-pre">${esc(data.text)}</pre>`;
+  } else if (src.blob) {
+    state.srcUrl = URL.createObjectURL(src.blob);
+    view.innerHTML = data.kind === "image"
+      ? `<a href="${state.srcUrl}" target="_blank" rel="noopener" class="text-sm text-accent underline">大きくして見る</a><img src="${state.srcUrl}" alt="届いたFAX" class="mt-2 w-full border border-line bg-white">`
+      : `<a href="${state.srcUrl}" target="_blank" rel="noopener" class="text-sm text-accent underline">別の画面で開く</a><iframe src="${state.srcUrl}" title="届いたPDF" class="mt-2 w-full h-[560px] border border-line bg-white"></iframe>`;
+  } else {
+    view.textContent = "";
+  }
+}
+
+function renderNotes(notes) {
+  const ul = $("#readNotes");
+  ul.innerHTML = notes.map((n) => `<li>${esc(n)}</li>`).join("");
+  show(ul, notes.length > 0);
+}
+
+// ---------------------------------------------------------------- 2 赤い枠を直す
+function renderHeader() {
+  const h = state.req.header;
+  for (const f of [...HEADER_FIELDS, "remarks"]) $("#h_" + f).value = h[f] ?? "";
+}
+
+function masterOptions(selected, manual) {
+  const groups = new Map();
+  for (const m of state.config.master) {
+    if (!groups.has(m.category)) groups.set(m.category, []);
+    groups.get(m.category).push(m);
+  }
+  let html = `<option value="">選んでください</option>`;
+  for (const [cat, items] of groups) {
+    html += `<optgroup label="${esc(cat)}">` + items.map((m) =>
+      `<option value="${esc(m.code)}"${m.code === selected ? " selected" : ""}>${esc(m.name)} ${esc(m.spec)}（${esc(m.unit)}）</option>`).join("") + `</optgroup>`;
+  }
+  html += `<option value="${MANUAL}"${manual ? " selected" : ""}>単価表にない品（単価を手で入れる）</option>`;
+  return html;
+}
+
+function rowHTML(line, idx) {
+  const id = esc(line.line_id);
+  const src = line.source_name ? esc(line.source_name) : `<span class="text-sub">（手で足した行）</span>`;
+  const note = line.note ? `<div class="text-xs text-sub mt-1">書き添え：${esc(line.note)}</div>` : "";
+  const manual = line.manual ? `
+      <div class="grid gap-2 mt-2 grid-cols-[1fr_110px]">
+        <input class="field" data-k="manual_name" aria-label="品名" placeholder="品名" value="${esc(line.manual_name ?? "")}">
+        <input class="field" data-k="manual_unit_price" aria-label="単価（円）" placeholder="単価（円）" inputmode="decimal" value="${esc(line.manual_unit_price ?? "")}">
+      </div>` : "";
+  return `
+  <tr class="row" data-id="${id}">
+    <td class="pt-3 text-sub">${idx + 1}</td>
+    <td class="pt-3 break-all">${src}${note}</td>
+    <td>
+      <div class="cellbox" data-cell="name"><select class="field" data-k="item" aria-label="${idx + 1}行目の品目">${masterOptions(line.manual ? null : line.master_code, line.manual)}</select>${manual}</div>
+      <div class="chosen text-xs text-sub mt-1"></div>
+      <div class="sugg mt-1 flex flex-wrap gap-1"></div>
+    </td>
+    <td><input class="field text-right" data-k="quantity" aria-label="${idx + 1}行目の数量" inputmode="decimal" value="${esc(line.quantity ?? "")}"></td>
+    <td><input class="field text-center" data-k="unit" aria-label="${idx + 1}行目の単位" value="${esc(line.unit ?? "")}"></td>
+    <td class="num pt-3 money" data-out="price"></td>
+    <td class="num pt-3 money font-semibold" data-out="amount"></td>
+    <td class="text-right">
+      <div class="flex flex-col items-end gap-1">
+        <button type="button" class="btn btn-plain btn-small" data-act="confirm" hidden>確認した</button>
+        <button type="button" class="text-sm text-sub underline px-1 py-1" data-act="delete">削除</button>
+      </div>
+    </td>
+  </tr>
+  <tr class="msg" data-msg="${id}"><td></td><td colspan="7"><ul class="issues"></ul></td></tr>`;
+}
+
+function buildTable() {
+  const active = document.activeElement;
+  const keep = active && active.closest("tr.row") ? { id: active.closest("tr.row").dataset.id, k: active.dataset.k } : null;
+  $("#lineBody").innerHTML = state.req.lines.map(rowHTML).join("");
+  if (keep) {
+    const el = document.querySelector(`tr.row[data-id="${CSS.escape(keep.id)}"] [data-k="${keep.k}"]`);
+    if (el) el.focus();
+  }
+}
+
+function lineById(id) { return state.req.lines.find((l) => l.line_id === id); }
+
+function applyResult() {
+  const r = state.result;
+  if (!r) return;
+  const byId = new Map(r.lines.map((l) => [l.line_id, l]));
+
+  // 明細
+  for (const tr of document.querySelectorAll("#lineBody tr.row")) {
+    const res = byId.get(tr.dataset.id);
+    const msg = document.querySelector(`tr.msg[data-msg="${CSS.escape(tr.dataset.id)}"]`);
+    if (!res) continue;
+    const fields = new Set(res.issues.map((i) => i.field));
+    tr.classList.toggle("flag", res.needs_review);
+    const line = lineById(res.line_id);
+    const unsure = fields.has("row") ? (line?.uncertain_fields || []) : [];
+    $('[data-k="item"]', tr).classList.toggle("need", (fields.has("name") && !line?.manual) || unsure.includes("name"));
+    const mn = $('[data-k="manual_name"]', tr); if (mn) mn.classList.toggle("need", fields.has("name"));
+    const mp = $('[data-k="manual_unit_price"]', tr); if (mp) mp.classList.toggle("need", fields.has("unit_price"));
+    $('[data-k="quantity"]', tr).classList.toggle("need", fields.has("quantity") || unsure.includes("quantity"));
+    $('[data-k="unit"]', tr).classList.toggle("need", fields.has("unit") || unsure.includes("unit"));
+    $('[data-k="quantity"]', tr).setAttribute("aria-invalid", fields.has("quantity"));
+    $('[data-k="unit"]', tr).setAttribute("aria-invalid", fields.has("unit"));
+    $('[data-out="price"]', tr).textContent = res.unit_price != null ? fmt(res.unit_price) : "";
+    $('[data-out="amount"]', tr).textContent = res.amount != null ? fmt(res.amount) : "";
+    $('[data-act="confirm"]', tr).hidden = !fields.has("row");
+    // 選んだ品目の名前が選択欄で切れても読めるよう、下に全部書く
+    $(".chosen", tr).textContent = res.price_source === "master" ? `${res.name} ${res.spec ?? ""}（${res.master_unit}）` : "";
+    $('[data-k="item"]', tr).title = $(".chosen", tr).textContent;
+    const sugg = $(".sugg", tr);
+    sugg.innerHTML = res.suggestions.length
+      ? `<span class="text-xs text-sub self-center">候補：</span>` + res.suggestions.map((s) =>
+          `<button type="button" class="text-sm border border-line rounded px-2 py-1 bg-white hover:bg-paper" data-pick="${esc(s.code)}">${esc(s.name)} ${esc(s.spec)}</button>`).join("")
+      : "";
+    $(".issues", msg).innerHTML = res.issues.map((i) => {
+      let text = i.message;
+      if ((i.code === "unit_missing" || i.code === "unit_mismatch") && res.master_unit) text += `（単価表の単位：${res.master_unit}）`;
+      return `<li>${esc(text)}</li>`;
+    }).join("");
+  }
+
+  // 宛先など
+  for (const f of HEADER_FIELDS) {
+    const box = document.querySelector(`[data-hf="${f}"]`);
+    const issues = r.header_issues.filter((i) => i.field === f);
+    $("input", box).classList.toggle("need", issues.length > 0);
+    $("input", box).setAttribute("aria-invalid", issues.length > 0);
+    $(".issues", box).innerHTML = issues.map((i) =>
+      `<li>${esc(i.message)}${i.code === "header_uncertain" ? ` <button type="button" class="btn btn-plain btn-small ml-2" data-hconfirm="${f}">確認した</button>` : ""}</li>`).join("");
+  }
+  const lineIssues = r.header_issues.filter((i) => i.field === "lines");
+  $("#lineIssues").innerHTML = lineIssues.map((i) => `<li>${esc(i.message)}</li>`).join("");
+
+  // 合計
+  $("#tSub").textContent = yen(r.subtotal);
+  $("#tTaxLabel").textContent = `消費税（${fmtRate(r.tax_rate)}）`;
+  $("#tTax").textContent = yen(r.tax);
+  $("#tTotal").textContent = yen(r.total);
+  show($("#tNote"), r.lines.some((l) => l.amount == null));
+
+  // 案内と3
+  const banner = $("#banner");
+  if (r.review_count > 0) {
+    banner.className = "rounded-lg px-4 py-3 font-semibold bg-warn-bg text-warn border-2 border-warn";
+    banner.textContent = `赤い枠が ${r.review_count} か所あります。届いた注文（原本）と見比べて直してください。`;
+    $("#exportBtn").disabled = true;
+    $("#exportHint").textContent = `赤い枠をすべて直すと押せます（あと ${r.review_count} か所）。`;
+    setStepState("step2", "now");
+    setStepState("step3", "todo");
+  } else {
+    banner.className = "rounded-lg px-4 py-3 font-semibold bg-ok-bg text-ok border border-ok";
+    banner.textContent = "赤い枠はありません。内容を確かめたら、3 の「見積書のExcelを作る」を押してください。";
+    $("#exportBtn").disabled = false;
+    $("#exportHint").textContent = "今の内容で、いつもの見積書の書式に入れます。";
+    setStepState("step2", "done");
+    setStepState("step3", "now");
+  }
+}
+
+// 税率の文字（"0.10" など）を「10%」にする。文字を並べ替えるだけで、数としての計算はしない
+function fmtRate(rate) {
+  const m = String(rate).match(/^0?\.(\d+)$/) || String(rate).match(/^(0)$/);
+  if (!m) return String(rate);
+  const digits = (m[1] + "00").slice(0, Math.max(2, m[1].length));
+  const intPart = digits.slice(0, 2).replace(/^0(?=\d)/, "");
+  const frac = digits.slice(2).replace(/0+$/, "");
+  return frac ? `${intPart}.${frac}%` : `${intPart}%`;
+}
+
+function scheduleCalc() {
+  clearTimeout(state.timer);
+  state.timer = setTimeout(calc, 250);
+}
+
+async function calc() {
+  const seq = ++state.seq;
+  try {
+    const res = await (await api("/api/calculate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state.req) })).json();
+    if (seq !== state.seq) return;
+    state.result = res;
+    applyResult();
+  } catch (e) {
+    const b = $("#banner");
+    b.className = "rounded-lg px-4 py-3 font-semibold bg-warn-bg text-warn border-2 border-warn";
+    b.textContent = e.message;
+  }
+}
+
+// 担当者が欄を直したら、その欄は「見て確かめた」とみなす
+function touchLineField(line, field) {
+  if (line.uncertain_fields.includes(field)) {
+    line.uncertain_fields = line.uncertain_fields.filter((f) => f !== field);
+    line.confirmed = true;
+  }
+}
+
+function onLineInput(e) {
+  const el = e.target;
+  const tr = el.closest("tr.row");
+  if (!tr || !el.dataset.k) return;
+  const line = lineById(tr.dataset.id);
+  const k = el.dataset.k;
+  if (k === "item") return; // change で扱う
+  line[k] = el.value === "" ? null : el.value;
+  touchLineField(line, k === "manual_name" ? "name" : k);
+  scheduleCalc();
+}
+
+function onLineChange(e) {
+  const el = e.target;
+  if (el.dataset.k !== "item") return;
+  const line = lineById(el.closest("tr.row").dataset.id);
+  if (el.value === MANUAL) {
+    line.manual = true;
+    line.master_code = null;
+    if (!line.manual_name) line.manual_name = line.source_name;
+  } else {
+    line.manual = false;
+    line.master_code = el.value || null;
+  }
+  touchLineField(line, "name");
+  buildTable();
+  applyResult();
+  scheduleCalc();
+}
+
+function onLineClick(e) {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const tr = btn.closest("tr.row") || btn.closest("tr.msg");
+  if (!tr) return;
+  const id = tr.dataset.id || tr.dataset.msg;
+  const line = lineById(id);
+  if (btn.dataset.act === "confirm") {
+    line.confirmed = true;
+    scheduleCalc();
+  } else if (btn.dataset.act === "delete") {
+    state.req.lines = state.req.lines.filter((l) => l.line_id !== id);
+    buildTable(); applyResult(); scheduleCalc();
+  } else if (btn.dataset.pick) {
+    line.manual = false;
+    line.master_code = btn.dataset.pick;
+    touchLineField(line, "name");
+    buildTable(); applyResult(); scheduleCalc();
+  }
+}
+
+function addLine() {
+  state.req.lines.push({ line_id: "N" + state.nextId++, source_name: null, master_code: null, manual: false, manual_name: null, manual_unit_price: null, quantity: null, unit: null, confidence: 1, uncertain_fields: [], confirmed: false, note: null });
+  buildTable(); applyResult(); scheduleCalc();
+  const rows = document.querySelectorAll("#lineBody tr.row");
+  $('[data-k="item"]', rows[rows.length - 1])?.focus();
+}
+
+function onHeaderInput(e) {
+  const f = e.target.dataset.h;
+  if (!f || !state.req) return;
+  const h = state.req.header;
+  h[f] = e.target.value === "" ? null : e.target.value;
+  if (h.uncertain_fields.includes(f) && !h.confirmed_fields.includes(f)) h.confirmed_fields.push(f);
+  scheduleCalc();
+}
+
+function onHeaderClick(e) {
+  const f = e.target.closest("[data-hconfirm]")?.dataset.hconfirm;
+  if (!f) return;
+  const h = state.req.header;
+  if (!h.confirmed_fields.includes(f)) h.confirmed_fields.push(f);
+  scheduleCalc();
+}
+
+// ---------------------------------------------------------------- 3 Excelを作る
+async function exportExcel() {
+  const btn = $("#exportBtn");
+  $("#err3").hidden = true;
+  btn.disabled = true;
+  clearTimeout(state.timer);
+  try {
+    const res = await api("/api/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state.req) });
+    const blob = await res.blob();
+    const cd = res.headers.get("Content-Disposition") || "";
+    const m = cd.match(/filename\*=UTF-8''([^;]+)/);
+    const name = m ? decodeURIComponent(m[1]) : "見積書.xlsx";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    const done = $("#exportDone");
+    done.textContent = `「${name}」を保存しました（ダウンロードの場所に入っています）。`;
+    show(done, true);
+    setStepState("step3", "done");
+  } catch (e) {
+    const err = $("#err3"); err.textContent = e.message; show(err, true);
+  } finally {
+    btn.disabled = !(state.result && state.result.complete);
+  }
+}
+
+// ---------------------------------------------------------------- つなぎ
+const drop = $("#drop");
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => readFile(e.dataTransfer.files[0]));
+$("#fileInput").addEventListener("change", (e) => { readFile(e.target.files[0]); e.target.value = ""; });
+$("#pasteBtn").addEventListener("click", () => readText($("#pasteText").value));
+$("#samples").addEventListener("click", async (e) => {
+  const name = e.target.closest("[data-sample]")?.dataset.sample;
+  if (!name) return;
+  try {
+    const blob = await (await api("/api/samples/" + encodeURIComponent(name))).blob();
+    await readFile(new File([blob], name, { type: blob.type }));
+  } catch (err) { showErr1(err.message); }
+});
+$("#lineBody").addEventListener("input", onLineInput);
+$("#lineBody").addEventListener("change", onLineChange);
+$("#lineBody").addEventListener("click", onLineClick);
+$("#addLine").addEventListener("click", addLine);
+$("#headerForm").addEventListener("input", onHeaderInput);
+$("#headerForm").addEventListener("click", onHeaderClick);
+$("#h_remarks").addEventListener("input", onHeaderInput);
+$("#exportBtn").addEventListener("click", exportExcel);
+init();
+</script>
+</body>
+</html>
