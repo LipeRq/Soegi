@@ -1,9 +1,9 @@
 type: invoice_batch
-name: 請求書をまとめて作る
-note: 取引先ぜんぶの1か月分
+name: 請求書チェック
+note: 台帳から作って赤枠を確認
 roles:
 - admin
-order: 20
+order: 50
 settings:
   customers: customers.csv
   deliveries: deliveries.csv

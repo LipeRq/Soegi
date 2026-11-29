@@ -8,6 +8,7 @@
     note: 取引先ぜんぶの1か月分
     roles: [admin]             # 使える役割（admin・staff）
     order: 20                  # ボタンの並び順
+    home: true                 # はじめの画面に大きく出す（3つまで）
     settings:                  # 型ごとの設定（ファイルは会社のフォルダからの場所）
       customers: customers.csv
       ...
@@ -29,9 +30,12 @@ TYPES: dict[str, tuple[str, ...]] = {
     "invoice_batch": ("customers", "deliveries", "master", "template", "template_map"),
     "notice_batch": ("records", "customers", "rules"),
     "knowledge_qa": (),
+    "job_post": (),
+    "reply": (),
 }
 # 頼みごとの振り分け（reader.Route.job）→ 型
-JOB_TO_TYPE = {"estimate": "estimate", "invoices": "invoice_batch", "notices": "notice_batch", "question": "knowledge_qa"}
+JOB_TO_TYPE = {"estimate": "estimate", "invoices": "invoice_batch", "notices": "notice_batch", "question": "knowledge_qa",
+               "job_post": "job_post", "reply": "reply"}
 ROLES = ("admin", "staff")
 SKILL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 
@@ -49,6 +53,7 @@ class Skill:
     roles: tuple[str, ...]
     order: int
     settings: dict[str, Any] = field(default_factory=dict)
+    home: bool = False  # はじめの画面に大きく出す（3つまで）
 
     def allows(self, role: str) -> bool:
         return role in self.roles
@@ -57,7 +62,7 @@ class Skill:
         return tenant.path(str(self.settings[key]))
 
     def public(self) -> dict:
-        return {"id": self.id, "type": self.type, "name": self.name, "note": self.note}
+        return {"id": self.id, "type": self.type, "name": self.name, "note": self.note, "home": self.home}
 
 
 def _load_one(path: Path) -> Skill:
@@ -89,7 +94,7 @@ def _load_one(path: Path) -> Skill:
         order = int(raw.get("order", 100))
     except (TypeError, ValueError) as e:
         raise SkillError(f"{path.name}：order は数で書いてください。") from e
-    return Skill(id=sid, type=stype, name=name, note=str(raw.get("note") or ""), roles=roles, order=order, settings=settings)
+    return Skill(id=sid, type=stype, name=name, note=str(raw.get("note") or ""), roles=roles, order=order, settings=settings, home=bool(raw.get("home")))
 
 
 def load_skills(tenant: Tenant) -> list[Skill]:

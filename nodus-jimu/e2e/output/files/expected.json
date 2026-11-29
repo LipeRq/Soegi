@@ -900,6 +900,18 @@
     }
   },
   {
+    "job": "job-post",
+    "file": "/home/user/Soegi/nodus-jimu/e2e/output/files/1280x800_job-post.docx",
+    "name": "求人原稿_現場スタッフ.docx",
+    "x_total": null,
+    "check": {
+      "issues": [],
+      "review_count": 0,
+      "complete": true,
+      "title": "求人：現場スタッフ"
+    }
+  },
+  {
     "job": "invoices",
     "file": "/home/user/Soegi/nodus-jimu/e2e/output/files/1024x768_invoices.zip",
     "name": "請求書_202611.zip",
@@ -1797,6 +1809,18 @@
       "total": "100980",
       "review_count": 0,
       "complete": true
+    }
+  },
+  {
+    "job": "job-post",
+    "file": "/home/user/Soegi/nodus-jimu/e2e/output/files/1024x768_job-post.docx",
+    "name": "求人原稿_現場スタッフ.docx",
+    "x_total": null,
+    "check": {
+      "issues": [],
+      "review_count": 0,
+      "complete": true,
+      "title": "求人：現場スタッフ"
     }
   }
 ]

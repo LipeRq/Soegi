@@ -163,8 +163,12 @@
         + run("目安の時期：", { bold: true }) + run(`${dy}年${dm}月ごろ（${t.base_label} ${jpDate(t.base_date)} から）`)));
       if (i < active.length - 1) out.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
     });
-    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
-    const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${out.join("")}`
+    return docxFrom(JSZip, out.join(""));
+  }
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  /** 本文（段落の XML）から Word のファイルを作る。A4・明朝 */
+  function docxFrom(JSZip, bodyXml) {
+    const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${bodyXml}`
       + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>';
     const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr>`
       + '<w:rFonts w:ascii="游明朝" w:hAnsi="游明朝" w:eastAsia="游明朝" w:cs="游明朝"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="ja-JP" w:eastAsia="ja-JP"/>'
@@ -182,6 +186,27 @@
     z.file("word/document.xml", doc);
     z.file("word/styles.xml", styles);
     return z.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+  }
+
+  /** 求人原稿（Word）。app/jobs/drafts.py の export_job_post と同じ並び */
+  async function jobPostDocx(JSZip, req, result, company) {
+    if (!result.complete) throw new ExportError(`赤枠が ${result.review_count} か所残っています。`);
+    const d = req.draft, B2 = root.Bantou || B, out = [];
+    out.push(para(run(`${d.job_title || ""} 募集`, { bold: true, size: 16 }), "center"));
+    if (company.name) out.push(para(run(company.name), "center"));
+    const cell = (text, w) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${para(run(text))}</w:tc>`;
+    const rowsXml = B2.JOB_FIELDS.filter(([k]) => !["description", "appeal"].includes(k) && d[k]).map(([k, label]) => `<w:tr>${cell(label, 1814)}${cell(d[k], 7257)}</w:tr>`).join("");
+    if (rowsXml) {
+      const bd = ["top", "left", "bottom", "right", "insideH", "insideV"].map((x) => `<w:${x} w:val="single" w:sz="4" w:space="0" w:color="808080"/>`).join("");
+      out.push(`<w:tbl><w:tblPr><w:tblW w:w="9071" w:type="dxa"/><w:tblBorders>${bd}</w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="1814"/><w:gridCol w:w="7257"/></w:tblGrid>${rowsXml}</w:tbl>`);
+    }
+    for (const [k, label] of [["description", "仕事内容"], ["appeal", "PRの文"]]) {
+      if (!d[k]) continue;
+      out.push(para(run(label, { bold: true })));
+      for (const line of d[k].split("\n")) out.push(para(run(line)));
+    }
+    const name = `求人原稿_${safeName(d.job_title) || "下書き"}.docx`;
+    return { name, data: await docxFrom(JSZip, out.join("")) };
   }
   async function sendList(ExcelJS, batch) {
     const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("送付リスト");
@@ -209,7 +234,7 @@
     return { name: `案内_${st}.zip`, data: await z.generateAsync({ type: "uint8array", compression: "DEFLATE" }), files: Object.keys(files) };
   }
 
-  const api = { ExportError, estimateXlsx, invoiceZip, noticesZip, jpDate };
+  const api = { ExportError, estimateXlsx, invoiceZip, noticesZip, jobPostDocx, jpDate };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.BantouExport = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

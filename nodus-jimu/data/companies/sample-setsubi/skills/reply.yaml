@@ -1,0 +1,10 @@
+type: reply
+name: 問い合わせ返信
+note: 社内ルールに沿った回答作成
+roles:
+- admin
+- staff
+order: 30
+home: true
+settings:
+  mask_personal_info: true

@@ -278,3 +278,87 @@ class NoticeBatch(BaseModel):
     letters: list[LetterResult]
     review_count: int
     complete: bool
+
+
+# ---------------------------------------------------------------------------
+# 文書の下書き（求人原稿・問い合わせへの返信）
+# ---------------------------------------------------------------------------
+class DraftIssue(BaseModel):
+    code: str                      # missing・number・limiting・promise
+    field: str
+    message: str
+    words: list[str] = Field(default_factory=list, description="赤枠の元になった言葉・数字")
+
+
+class JobPostDraft(BaseModel):
+    """求人原稿の下書き。欄はメモ・資料から書き写したもの。書かれていなければ空。"""
+
+    model_config = ConfigDict(extra="ignore")
+    job_title: Optional[str] = Field(None, max_length=200)
+    employment: Optional[str] = Field(None, max_length=200)
+    wage: Optional[str] = Field(None, max_length=200)
+    hours: Optional[str] = Field(None, max_length=200)
+    holidays: Optional[str] = Field(None, max_length=200)
+    location: Optional[str] = Field(None, max_length=200)
+    requirements: Optional[str] = Field(None, max_length=200)
+    benefits: Optional[str] = Field(None, max_length=200)
+    description: Optional[str] = Field(None, max_length=800)
+    appeal: Optional[str] = Field(None, max_length=400)
+
+
+class JobPostRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    memo: str = Field("", max_length=3000)
+    draft: JobPostDraft = Field(default_factory=JobPostDraft)
+    confirmed: list[str] = Field(default_factory=list, max_length=20, description="担当者が「確認した」欄")
+
+
+class JobPostResult(BaseModel):
+    issues: list[DraftIssue]
+    review_count: int
+    complete: bool
+    title: str
+
+
+class ReplyCitation(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    doc_id: str = Field("", max_length=80)
+    section_id: str = Field("", max_length=80)
+    quote: str = Field("", max_length=400)
+
+
+class ReplyDraft(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    subject: Optional[str] = Field(None, max_length=200)
+    body: Optional[str] = Field(None, max_length=4000)
+    citations: list[ReplyCitation] = Field(default_factory=list, max_length=10)
+    needs_staff: bool = False
+
+
+class ReplyRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    inquiry: str = Field("", max_length=6000)
+    memo: str = Field("", max_length=3000, description="担当者の指示（無くてもよい）")
+    draft: ReplyDraft = Field(default_factory=ReplyDraft)
+    confirmed: list[str] = Field(default_factory=list, max_length=5)
+
+
+class ReplyResult(BaseModel):
+    issues: list[DraftIssue]
+    citations: list[dict]
+    invalid_citations: int
+    notes: list[str]
+    review_count: int
+    complete: bool
+    title: str
+
+
+# ---------------------------------------------------------------------------
+# 最近の履歴（社員ごとの仕事の途中の状態）
+# ---------------------------------------------------------------------------
+class JobSave(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: Optional[int] = None
+    skill_id: str = Field(..., max_length=40)
+    title: str = Field(..., min_length=1, max_length=80)
+    state: dict

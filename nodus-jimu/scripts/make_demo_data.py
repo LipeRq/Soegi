@@ -344,15 +344,19 @@ def setsubi() -> None:
     make_estimate_template(d, company)
     make_invoice_template(d, company)
     write_skills(d, [
-        ("estimate", {"type": "estimate", "name": "見積書を作る", "note": "注文のメール・FAX・PDFから", "roles": ["admin", "staff"], "order": 10,
+        ("estimate", {"type": "estimate", "name": "見積書の下書き", "note": "メール・FAXから項目抽出", "roles": ["admin", "staff"], "order": 10, "home": True,
                       "settings": {"master": "price_master.csv", "template": "templates/estimate.xlsx", "template_map": "templates/estimate.map.json", "samples": "samples"}}),
-        ("invoices", {"type": "invoice_batch", "name": "請求書をまとめて作る", "note": "取引先ぜんぶの1か月分", "roles": ["admin"], "order": 20,
+        ("job_post", {"type": "job_post", "name": "求人原稿の作成", "note": "メモから求人の原稿", "roles": ["admin", "staff"], "order": 20,
+                      "settings": {"mask_personal_info": True, "documents": ["採用と待遇"]}}),
+        ("reply", {"type": "reply", "name": "問い合わせ返信", "note": "社内ルールに沿った回答作成", "roles": ["admin", "staff"], "order": 30, "home": True,
+                   "settings": {"mask_personal_info": True}}),
+        ("qa", {"type": "knowledge_qa", "name": "社内規程を検索", "note": "マニュアルから該当箇所を提示", "roles": ["admin", "staff"], "order": 40, "home": True,
+                "settings": {"mask_personal_info": True}}),
+        ("invoices", {"type": "invoice_batch", "name": "請求書チェック", "note": "台帳から作って赤枠を確認", "roles": ["admin"], "order": 50,
                       "settings": {"customers": "customers.csv", "deliveries": "deliveries.csv", "master": "price_master.csv",
                                    "template": "templates/invoice.xlsx", "template_map": "templates/invoice.map.json"}}),
-        ("notices", {"type": "notice_batch", "name": "案内をまとめて出す", "note": "点検・交換の時期のお客さんへ", "roles": ["admin", "staff"], "order": 30,
+        ("notices", {"type": "notice_batch", "name": "点検の案内", "note": "時期が来るお客さんへまとめて", "roles": ["admin", "staff"], "order": 60,
                      "settings": {"records": "installs.csv", "customers": "customers.csv", "rules": "notice_rules.csv"}}),
-        ("qa", {"type": "knowledge_qa", "name": "社内のことを聞く", "note": "決まり・手順・保証", "roles": ["admin", "staff"], "order": 5,
-                "settings": {"mask_personal_info": True}}),
     ])
     import_knowledge(d, make_knowledge_sources(Path(tempfile.mkdtemp()) / "knowledge"))
     write_eval(d)
@@ -412,7 +416,7 @@ def unyu() -> None:
     make_estimate_template(d, company)
     make_invoice_template(d, company)
     write_skills(d, [
-        ("invoices", {"type": "invoice_batch", "name": "請求書をまとめて作る", "note": "荷主ぜんぶの1か月分", "roles": ["admin"], "order": 20,
+        ("invoices", {"type": "invoice_batch", "name": "請求書チェック", "note": "荷主ぜんぶの1か月分", "roles": ["admin"], "order": 20,
                       "settings": {"customers": "customers.csv", "deliveries": "deliveries.csv", "master": "price_master.csv",
                                    "template": "templates/invoice.xlsx", "template_map": "templates/invoice.map.json"}}),
         ("notices", {"type": "notice_batch", "name": "契約更新の案内を出す", "note": "更新の時期の荷主へ", "roles": ["admin"], "order": 30,
@@ -530,6 +534,43 @@ def make_knowledge_sources(out: Path) -> list[Path]:
 
 駐車場
 本社の駐車場は、北側の白線の区画を使ってください。来客用の区画には止めないでください。
+""", encoding="utf-8")
+    files.append(p)
+
+    p = out / "採用と待遇.md"
+    p.write_text("""# 採用と待遇
+
+## 給与の払い方
+給与は毎月末締め、翌月15日払いです。
+
+## 社会保険
+正社員は、健康保険・厚生年金・雇用保険・労災保険に入ります。
+
+## 作業着と道具
+作業着は年に2着支給します。安全靴とヘルメットは会社が貸与します。
+
+## 休日
+日曜・祝日は休みです。土曜は月2回休みです。年末年始とお盆も休みです。
+
+## 求人を出すとき
+求人原稿は、事務が確認してから出します。年齢や性別で応募をしぼる書き方はしません。
+""", encoding="utf-8")
+    files.append(p)
+
+    p = out / "お客様対応の決まり.md"
+    p.write_text("""# お客様対応の決まり
+
+## 納期が遅れるとき
+納期に遅れが出そうなときは、分かった時点ですぐにお客様へ連絡し、お詫びをします。新しい納期は、現場責任者が決めてから伝えます。
+
+## 値引き・無料の対応
+値引きや無料の対応は、営業担当だけでは決めません。社長の承認を取ってから伝えます。
+
+## 故障・交換の受付
+製品の故障の連絡を受けたら、症状・型番・設置場所を聞き、保証期間内かを確かめます。保証期間は「製品の保証と点検」を見てください。
+
+## 返信の目安
+お問い合わせには、1営業日以内に返信します。答えがすぐに出ないときも、受け取ったことをまず伝えます。
 """, encoding="utf-8")
     files.append(p)
     return files

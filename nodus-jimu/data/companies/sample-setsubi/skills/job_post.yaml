@@ -1,0 +1,11 @@
+type: job_post
+name: 求人原稿の作成
+note: メモから求人の原稿
+roles:
+- admin
+- staff
+order: 20
+settings:
+  mask_personal_info: true
+  documents:
+  - 採用と待遇

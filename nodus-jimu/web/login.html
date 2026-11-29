@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{PRODUCT}} ログイン</title>
+<!--CSS-->
+</head>
+<body>
+<main class="login">
+  <form id="f">
+    <div class="brand" style="padding:0 0 6px">
+      <div class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M8 25 L12 7 L20 23 L24 7" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div><div class="pname">{{PRODUCT}}</div><span class="tag">自社専用</span></div>
+    </div>
+    <div><label for="company">会社コード</label><input id="company" class="f" autocomplete="organization" required></div>
+    <div><label for="login_id">ログインID</label><input id="login_id" class="f" autocomplete="username" required></div>
+    <div><label for="password">パスワード</label><input id="password" type="password" class="f" autocomplete="current-password" required></div>
+    <p id="err" class="msg-l" role="alert" hidden></p>
+    <button class="btn primary" type="submit" style="padding:11px">ログイン</button>
+  </form>
+</main>
+<script>
+document.getElementById("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = document.getElementById("err");
+  err.hidden = true;
+  const res = await fetch("/api/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Requested-With": "jimu" },
+    body: JSON.stringify({ company: document.getElementById("company").value, login_id: document.getElementById("login_id").value, password: document.getElementById("password").value }),
+  });
+  if (res.ok) { location.href = "/"; return; }
+  let msg = "ログインできませんでした。";
+  try { msg = (await res.json()).detail || msg; } catch (_) {}
+  err.textContent = msg; err.hidden = false;
+});
+</script>
+</body>
+</html>

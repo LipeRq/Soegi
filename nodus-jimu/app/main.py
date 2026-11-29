@@ -27,16 +27,16 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .config import Settings, load_settings, parse_yen
 from .core.excel import ExportError
-from .core.knowledge import KnowledgeBase, mask_personal_info
+from .core.knowledge import KnowledgeBase, mask_personal_info, retrieve
 from .core.llm import ClaudeLLM, GeminiLLM
 from .core.metering import MeteredLLM, PriceTable, cap_status, month_of
 from .core.money import MasterError, PriceMaster
 from .core.periods import default_window, month_from_phrase, shift_month, window_from_phrase
 from .core.reader import ExtractionError, LiveReader, MockReader, load_input
 from .core.store import ROLES, Store, StoreError, User
-from .jobs import estimate, invoices, notices, qa
+from .jobs import drafts, estimate, invoices, notices, qa
 from .jobs.invoices import LedgerError
-from .schemas import EstimateRequest, InvoiceRequest, NoticeRequest
+from .schemas import EstimateRequest, InvoiceRequest, JobPostRequest, JobSave, NoticeRequest, ReplyRequest
 from .skills import JOB_TO_TYPE, Skill, load_skills_safe, skill_for
 from .tenants import Tenant, TenantError, TenantStore, hash_password, verify_password
 
@@ -44,6 +44,7 @@ log = logging.getLogger("bantou")
 logging.basicConfig(level=logging.INFO)
 
 STATIC = Path(__file__).resolve().parent / "static"
+WEB = Path(__file__).resolve().parents[1] / "web"  # 画面（試用版と同じもの）
 settings: Settings = load_settings()
 tenants = TenantStore(settings.companies_dir)
 prices = PriceTable(settings.prices_path)
@@ -56,6 +57,7 @@ app = FastAPI(title=settings.product_name, docs_url=None, redoc_url=None, openap
 app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, session_cookie="bantou_session",
                    max_age=8 * 60 * 60, same_site="lax", https_only=settings.cookie_secure)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+app.mount("/web", StaticFiles(directory=WEB), name="web")
 
 
 @app.middleware("http")
@@ -235,12 +237,23 @@ def tax_rate(t: Tenant) -> Decimal:
 # ---------------------------------------------------------------------------
 # 画面と「自分」の情報
 # ---------------------------------------------------------------------------
+SERVER_SCRIPTS = """<script src="/web/api-server.js"></script>
+<script src="/web/app.js"></script>"""
+
+
+def _page(name: str) -> str:
+    """画面の HTML。試用版と同じ web/ の部品を使い、サーバー用の部品をつなぐ。"""
+    html = (WEB / name).read_text(encoding="utf-8")
+    return (html.replace("<!--CSS-->", '<link rel="stylesheet" href="/web/app.css">')
+            .replace("<!--HEAD-->", "").replace("<!--SCRIPTS-->", SERVER_SCRIPTS).replace("{{PRODUCT}}", settings.product_name))
+
+
 @app.get("/", include_in_schema=False)
-def index(request: Request) -> FileResponse:
+def index(request: Request) -> Response:
     t = tenants.get(request.session.get("company"))
     u = t.store.get_user(request.session.get("uid")) if t else None
     page = "index.html" if u and u.active else "login.html"
-    return FileResponse(STATIC / page, headers={"Cache-Control": "no-store"})
+    return Response(_page(page), media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/product")
@@ -311,10 +324,12 @@ def _download(name: str, content: bytes, media: str, total: Optional[Decimal] = 
 
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
 # ---------------------------------------------------------------------------
-# 頼みごと → スキル
+# 頼みごと → スキル（振り分けには、頼みごとの頭の部分だけをAIに送る）
+ROUTE_CHARS = 1500
 # ---------------------------------------------------------------------------
 @app.post("/api/request")
 async def request_job(text: Optional[str] = Form(None), file: Optional[UploadFile] = File(None), ctx: Ctx = Depends(current)) -> dict:
@@ -324,9 +339,10 @@ async def request_job(text: Optional[str] = Form(None), file: Optional[UploadFil
         return {"skill_id": s.id, "type": s.type} if s else {"skill_id": None}
     if not text or not text.strip():
         raise HTTPException(400, "頼みたいことを書いてください。")
-    if len(text) > 500:
-        raise HTTPException(400, "500文字までで書いてください。")
+    if len(text) > drafts.MAX_INQUIRY:
+        raise HTTPException(400, f"{drafts.MAX_INQUIRY}文字までにしてください。")
     sent = mask_personal_info(text)[0] if masks(ctx.tenant) else text  # 頼みごとの文も、伏せてからAIに送る
+    sent = sent[:ROUTE_CHARS]
     try:
         route = reader_of(ctx, None).route(sent)
     except ExtractionError as e:
@@ -347,6 +363,12 @@ async def request_job(text: Optional[str] = Form(None), file: Optional[UploadFil
             out["start_month"], out["end_month"] = window[0].isoformat()[:7], window[1].isoformat()[:7]
     elif s.type == "knowledge_qa":
         out["question"] = text.strip()
+    elif s.type == "job_post":
+        out["memo"] = text.strip()
+    elif s.type == "reply":
+        out["inquiry"] = text.strip()
+    elif s.type == "estimate":
+        out["text"] = text.strip()
     return out
 
 
@@ -556,6 +578,129 @@ def source(sid: str, doc_id: str, section_id: str, ctx: Ctx = Depends(current)) 
 
 
 # ---------------------------------------------------------------------------
+# 型⑤：求人原稿　型⑥：問い合わせへの返信（AIは文を書くだけ。数字・約束・言い方はプログラムが確かめる）
+# ---------------------------------------------------------------------------
+class MemoBody(BaseModel):
+    memo: str = Field(..., max_length=drafts.MAX_MEMO)
+
+
+class ReplyBody(BaseModel):
+    inquiry: str = Field("", max_length=drafts.MAX_INQUIRY)
+    memo: str = Field("", max_length=drafts.MAX_MEMO)
+
+
+def _all_sections(ctx: Ctx, s: Skill):
+    return KnowledgeBase(ctx.tenant.path("knowledge")).sections(s.settings.get("documents") or None)
+
+
+def _job_texts(ctx: Ctx, s: Skill, memo: str) -> list[str]:
+    """求人原稿の数字・待遇を確かめる元の資料（見出しも含む）。"""
+    secs = _all_sections(ctx, s)
+    return [f"{x.heading}\n{x.text}" for x in (retrieve(memo, secs) if secs else [])]
+
+
+@app.post("/api/skills/{sid}/draft-job-post")
+def job_post_draft(sid: str, body: MemoBody, ctx: Ctx = Depends(current)) -> dict:
+    s = ctx.skill(sid, "job_post")
+    memo = body.memo.strip()
+    if not memo:
+        raise HTTPException(400, "求人のメモを書いてください。")
+    secs = _all_sections(ctx, s)
+    found = retrieve(memo, secs) if secs else []
+    try:
+        raw = reader_of(ctx, s).draft_job_post(drafts.mask(memo, masks(ctx.tenant, s)), found)
+    except ExtractionError as e:
+        raise HTTPException(400, str(e)) from e
+    req = JobPostRequest(memo=memo, draft=drafts.finalize_job_post(raw))
+    result = drafts.check_job_post(req, _job_texts(ctx, s, memo))
+    ctx.log("job_post.draft", s, review=result.review_count)
+    return {"request": req.model_dump(mode="json"), "result": result.model_dump(mode="json")}
+
+
+@app.post("/api/skills/{sid}/check-job-post")
+def job_post_check(sid: str, req: JobPostRequest, ctx: Ctx = Depends(current)) -> dict:
+    s = ctx.skill(sid, "job_post")
+    return drafts.check_job_post(req, _job_texts(ctx, s, req.memo)).model_dump(mode="json")
+
+
+@app.post("/api/skills/{sid}/finish-job-post")
+def job_post_finish(sid: str, req: JobPostRequest, ctx: Ctx = Depends(current)) -> Response:
+    s = ctx.skill(sid, "job_post")
+    result = drafts.check_job_post(req, _job_texts(ctx, s, req.memo))
+    try:
+        name, content = drafts.export_job_post(req, result, ctx.tenant.public_info())
+    except ExportError as e:
+        return JSONResponse({"detail": str(e)}, status_code=422)
+    ctx.log("job_post.finish", s, file=name)
+    return _download(name, content, DOCX)
+
+
+@app.post("/api/skills/{sid}/draft-reply")
+def reply_draft(sid: str, body: ReplyBody, ctx: Ctx = Depends(current)) -> dict:
+    s = ctx.skill(sid, "reply")
+    inquiry, memo = body.inquiry.strip(), body.memo.strip()
+    if not inquiry and not memo:
+        raise HTTPException(400, "問い合わせの文か、伝えたいことを入れてください。")
+    secs = _all_sections(ctx, s)
+    found = retrieve(f"{inquiry}\n{memo}", secs) if secs else []
+    on = masks(ctx.tenant, s)
+    try:
+        raw = reader_of(ctx, s).draft_reply(drafts.mask(inquiry, on), drafts.mask(memo, on), found)
+    except ExtractionError as e:
+        raise HTTPException(400, str(e)) from e
+    raw.subject, raw.body = drafts.clean(raw.subject, 200), drafts.clean(raw.body, 4000)
+    req = ReplyRequest(inquiry=inquiry, memo=memo, draft=raw)
+    result = drafts.check_reply(req, secs)
+    ctx.log("reply.draft", s, review=result.review_count, sources=list(dict.fromkeys(c["title"] for c in result.citations)))
+    return {"request": req.model_dump(mode="json"), "result": result.model_dump(mode="json")}
+
+
+@app.post("/api/skills/{sid}/check-reply")
+def reply_check(sid: str, req: ReplyRequest, ctx: Ctx = Depends(current)) -> dict:
+    s = ctx.skill(sid, "reply")
+    return drafts.check_reply(req, _all_sections(ctx, s)).model_dump(mode="json")
+
+
+@app.post("/api/skills/{sid}/finish-reply")
+def reply_finish(sid: str, req: ReplyRequest, ctx: Ctx = Depends(current)) -> dict:
+    s = ctx.skill(sid, "reply")
+    result = drafts.check_reply(req, _all_sections(ctx, s))
+    try:
+        out = drafts.reply_text(req, result, ctx.tenant.public_info())
+    except ExportError as e:
+        raise HTTPException(422, str(e)) from e
+    ctx.log("reply.finish", s, subject=mask_personal_info(out["subject"])[0][:60])
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 最近の履歴（社員ごと。本人にしか見えない）
+# ---------------------------------------------------------------------------
+@app.get("/api/jobs")
+def jobs_list(ctx: Ctx = Depends(current)) -> dict:
+    usable = {s.id for s in ctx.skills() if s.allows(ctx.user.role)}
+    return {"jobs": [j for j in ctx.store.jobs(ctx.user) if j["skill_id"] in usable]}
+
+
+@app.get("/api/jobs/{job_id}")
+def jobs_get(job_id: int, ctx: Ctx = Depends(current)) -> dict:
+    j = ctx.store.job(ctx.user, job_id)
+    if j is None or skill_for(ctx.skills(), ctx.user.role, skill_id=j["skill_id"]) is None:
+        raise HTTPException(404, "その履歴は見つかりません。")
+    return j
+
+
+@app.post("/api/jobs")
+def jobs_save(body: JobSave, ctx: Ctx = Depends(current)) -> dict:
+    if skill_for(ctx.skills(), ctx.user.role, skill_id=body.skill_id) is None:
+        raise HTTPException(404, "このスキルは使えません。")
+    try:
+        return {"id": ctx.store.save_job(ctx.user, body.skill_id, body.title, body.state, body.id, now=now())}
+    except StoreError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+# ---------------------------------------------------------------------------
 # 管理者のページ
 # ---------------------------------------------------------------------------
 class NewUser(BaseModel):
@@ -618,7 +763,7 @@ ACTION_LABELS = {
     "login": "ログイン", "login_failed": "ログイン失敗", "logout": "ログアウト",
     "estimate.read": "見積：注文を読み取り", "estimate.finish": "見積：Excelを作成",
     "invoices.finish": "請求：まとめて作成", "notices.draft": "案内：本文の下書き", "notices.finish": "案内：まとめて作成",
-    "qa.ask": "質問", "password_change": "パスワードを変更", "admin.user_add": "社員を追加", "admin.user_active": "社員の利用を変更", "admin.user_reset": "パスワードを再発行",
+    "qa.ask": "質問", "job_post.draft": "求人：下書き", "job_post.finish": "求人：Wordを作成", "reply.draft": "返信：下書き", "reply.finish": "返信：仕上げ", "password_change": "パスワードを変更", "admin.user_add": "社員を追加", "admin.user_active": "社員の利用を変更", "admin.user_reset": "パスワードを再発行",
 }
 
 
@@ -659,6 +804,13 @@ def _describe(action: str, d: dict) -> str:
         return "、".join(d.get("categories") or [])
     if action == "notices.finish":
         return f"{d.get('letters')}通"
+    if action in ("job_post.draft", "reply.draft"):
+        src = "、".join(d.get("sources") or [])
+        return f"赤枠 {d.get('review')}" + (f"（出典 {src}）" if src else "")
+    if action == "job_post.finish":
+        return str(d.get("file") or "")
+    if action == "reply.finish":
+        return f"件名「{d.get('subject', '')}」"
     return ""
 
 

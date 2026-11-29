@@ -1,9 +1,10 @@
 type: knowledge_qa
-name: 社内のことを聞く
-note: 決まり・手順・保証
+name: 社内規程を検索
+note: マニュアルから該当箇所を提示
 roles:
 - admin
 - staff
-order: 5
+order: 40
+home: true
 settings:
   mask_personal_info: true

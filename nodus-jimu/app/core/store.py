@@ -55,6 +55,16 @@ CREATE TABLE IF NOT EXISTS usage (
   cost_yen TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS usage_month ON usage(month);
+CREATE TABLE IF NOT EXISTS jobs (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  skill_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  state TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS jobs_user ON jobs(user_id, updated_at);
 """
 
 
@@ -240,3 +250,39 @@ class Store:
                         "cost_yen": str(cost_by_skill.get(r["skill_id"], Decimal("0")))} for r in by_skill],
             "cost_yen": str(sum(cost_by_skill.values(), Decimal("0"))),
         }
+
+    # ------------------------------------------------------------ 最近の履歴（社員ごと。本人にしか見えない）
+    MAX_JOB_STATE = 2_000_000  # 1件の大きさ（文字）
+    KEEP_JOBS = 50             # 社員ごとに残す件数（古いものから消す）
+
+    def save_job(self, user: User, skill_id: str, title: str, state: dict, job_id: Optional[int] = None, now: Optional[datetime] = None) -> int:
+        body = json.dumps(state, ensure_ascii=False)
+        if len(body) > self.MAX_JOB_STATE:
+            raise StoreError("この仕事は大きすぎて、履歴に残せません。")
+        at = (now or datetime.now()).isoformat(timespec="seconds")
+        title = (title or "").strip()[:80] or "業務"
+        with self.connect() as con:
+            if job_id is not None:
+                cur = con.execute("UPDATE jobs SET title = ?, state = ?, updated_at = ? WHERE id = ? AND user_id = ? AND skill_id = ?",
+                                  (title, body, at, job_id, user.id, skill_id))
+                if cur.rowcount == 1:
+                    return job_id
+            cur = con.execute("INSERT INTO jobs (user_id, skill_id, title, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                              (user.id, skill_id, title, body, at, at))
+            new_id = cur.lastrowid
+            con.execute("DELETE FROM jobs WHERE user_id = ? AND id NOT IN (SELECT id FROM jobs WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT ?)",
+                        (user.id, user.id, self.KEEP_JOBS))
+            return new_id
+
+    def jobs(self, user: User, limit: int = 20) -> list[dict]:
+        with self.connect() as con:
+            rows = con.execute("SELECT id, skill_id, title, updated_at FROM jobs WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT ?",
+                               (user.id, max(1, min(limit, 50)))).fetchall()
+        return [dict(r) for r in rows]
+
+    def job(self, user: User, job_id: int) -> Optional[dict]:
+        with self.connect() as con:
+            r = con.execute("SELECT * FROM jobs WHERE id = ? AND user_id = ?", (job_id, user.id)).fetchone()
+        if r is None:
+            return None
+        return {"id": r["id"], "skill_id": r["skill_id"], "title": r["title"], "updated_at": r["updated_at"], "state": json.loads(r["state"])}

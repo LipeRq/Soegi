@@ -150,6 +150,12 @@
     "image": "1280x800_estimate.png"
   },
   {
+    "file": "1280x800_job-post.docx",
+    "pass": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)"
+  },
+  {
     "file": "請求書_山形中央建設株式会社_C001_202611.xlsx",
     "pass": true,
     "errors": [],
@@ -298,5 +304,11 @@
     "pages": 1,
     "size": "595.304 x 841.89 pts (A4)",
     "image": "1024x768_estimate.png"
+  },
+  {
+    "file": "1024x768_job-post.docx",
+    "pass": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)"
   }
 ]

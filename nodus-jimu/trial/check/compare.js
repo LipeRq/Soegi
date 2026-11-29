@@ -48,5 +48,21 @@ for (const [t, v] of Object.entries(R.mask)) eq("mask " + t, B.maskPersonal(t), 
 for (const [t, v] of Object.entries(R.staff)) eq("staff " + t, /けが|怪我|ケガ|切り傷|血|やけど|火傷|体調|発熱|熱が|頭痛|倒れ|転落|墜落|感電|薬品|危な|事故|労災|給料|給与|賃金|残業代|割増|解雇|クビ|退職金|在留|ビザ|ハラスメント|セクハラ|パワハラ/.test(t), v);
 const s0 = D.knowledge[0].text;
 for (const [q, v] of R.quote) eq("quote " + q, B.quoteInText(q, s0), v);
+
+// ---- 文書の下書きと振り分け
+const D2 = D, B2 = B;
+if (R.job_post) {
+  const jobTexts = D2.knowledge.filter((s) => s.title === "採用と待遇").map((s) => `${s.heading}\n${s.text}`);
+  R.job_post.forEach((c, i) => {
+    const req = { ...c.request, draft: B2.finalizeJobPost(c.request.draft) };
+    eq("job_post " + i, B2.checkJobPost(req, jobTexts), c.result);
+  });
+  R.reply.forEach((c, i) => {
+    const res = B2.checkReply(c.request, D2.knowledge);
+    eq("reply " + i, res, c.result);
+    if (c.final) eq("reply final " + i, B2.replyText(c.request, res, D2.company), c.final);
+  });
+  for (const [t, v] of R.route) eq("route " + t.slice(0, 20), B2.keywordRoute(t), v);
+}
 console.log(`ok ${ok} / ng ${bad}`);
 process.exit(bad ? 1 : 0);

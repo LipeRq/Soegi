@@ -1,10 +1,11 @@
 type: estimate
-name: 見積書を作る
-note: 注文のメール・FAX・PDFから
+name: 見積書の下書き
+note: メール・FAXから項目抽出
 roles:
 - admin
 - staff
 order: 10
+home: true
 settings:
   master: price_master.csv
   template: templates/estimate.xlsx

@@ -1,5 +1,5 @@
 type: invoice_batch
-name: 請求書をまとめて作る
+name: 請求書チェック
 note: 荷主ぜんぶの1か月分
 roles:
 - admin

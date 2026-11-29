@@ -4,6 +4,7 @@
   小計・消費税・合計がサーバーの Decimal 計算と1円単位で一致すること、A4縦1ページに収まることを見る。
 - 請求一覧：合計の行が、請求書ごとの合計を足したものと一致すること。
 - 案内状（Word）：送る相手の数だけページがあること。
+- 求人原稿（Word）：A4・1ページに収まること。
 
     python e2e/verify_outputs.py e2e/output/files/expected.json
 """
@@ -130,6 +131,12 @@ def main(expected_path: str) -> int:
             good = pages == n and rows == n and "A4" in size
             ok &= good
             report.append({"file": docx.name, "pass": good, "letters": n, "pages": pages, "list_rows": rows, "size": size})
+        elif it["job"] == "job-post":
+            with tempfile.TemporaryDirectory() as td:
+                pages, size = to_pdf_png(f, f.with_suffix(""), Path(td))
+            good = pages == 1 and "A4" in size
+            ok &= good
+            report.append({"file": f.name, "pass": good, "pages": pages, "size": size})
     (out / "verify_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps([{k: r[k] for k in ("file", "pass")} for r in report], ensure_ascii=False))
     return 0 if ok else 1

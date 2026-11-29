@@ -96,7 +96,7 @@ def load_settings() -> Settings:
     if provider not in {"anthropic", "gemini"}:
         raise ValueError("AI_PROVIDER は anthropic か gemini にしてください")
     return Settings(
-        product_name=(os.getenv("PRODUCT_NAME") or "うちの番頭").strip(),
+        product_name=(os.getenv("PRODUCT_NAME") or "Nodus AI").strip(),
         mock_mode=_bool("MOCK_MODE", False),
         anthropic_api_key=os.getenv("ANTHROPIC_API_KEY") or None,
         anthropic_model=os.getenv("ANTHROPIC_MODEL") or "claude-opus-5-5",

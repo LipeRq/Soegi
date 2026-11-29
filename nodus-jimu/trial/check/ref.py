@@ -86,3 +86,47 @@ qs = [s0[:20], s0[2:30], s0[:5], s0[:6] + "…" + s0[10:18], "存在しない文
 out["quote"] = [[q, knowledge.quote_in_text(q, s0)] for q in qs]
 json.dump(out, open(sys.argv[1], "w"), ensure_ascii=False, indent=1, default=str)
 print("ok", out["inv"]["2026-11"]["grand_total"], out["inv"]["2026-11"]["review_count"], out["inv_fixed"]["grand_total"], out["inv_fixed"]["review_count"])
+
+# ---- 文書の下書き（求人原稿・返信）と、頼みごとの振り分け（見本モード）
+from app.core.knowledge import KnowledgeBase
+from app.core.reader import MockReader
+from app.jobs import drafts
+from app.schemas import JobPostDraft, JobPostRequest, ReplyDraft, ReplyRequest
+
+kb = KnowledgeBase(C / "knowledge")
+job_texts = [f"{s.heading}\n{s.text}" for s in kb.sections(["採用と待遇"])]
+all_secs = kb.sections()
+memo = "現場スタッフ募集\n雇用形態：正社員\n給与：日給12,000円〜15,000円\n勤務時間：8:00〜17:00\n休日：日曜・祝日、月2回土曜\n勤務地：山形市内の現場\n配管工事の補助作業。未経験でも大丈夫"
+jp_cases = [
+    {"job_title": "現場スタッフ", "employment": "正社員", "wage": "日給12,000円〜15,000円", "hours": "8:00〜17:00", "holidays": "日曜・祝日、月2回土曜", "location": "山形市内の現場", "description": "配管工事の補助作業です。"},
+    {"job_title": "現場スタッフ", "wage": "月給30万円", "benefits": "社会保険完備、作業着支給、交通費支給", "appeal": "20代が活躍中の若い職場です。賞与年3回。2代目社長です。主婦歓迎", "description": "十二日の研修あり"},
+    {"job_title": "事務", "employment": "パート", "wage": "時給1,000円", "hours": "9時〜15時", "holidays": "土日", "location": "本社", "description": "電話番。40歳まで。"},
+]
+out["job_post"] = []
+for i, d in enumerate(jp_cases):
+    for confirmed in ([], ["wage", "appeal"]):
+        req = JobPostRequest(memo=memo, draft=drafts.finalize_job_post(JobPostDraft(**d)), confirmed=confirmed)
+        out["job_post"].append({"request": req.model_dump(mode="json"), "result": drafts.check_job_post(req, job_texts).model_dump(mode="json")})
+inq = "件名：給湯器の故障について\n株式会社サンプル設備工業 御中\n昨日から給湯器のお湯が出ません。3年前に取り付けてもらったものです。修理は無料でしょうか。\n佐藤（090-1234-5678）"
+d007 = next(s for s in all_secs if s.title == "お客様対応の決まり" and "値引き" in s.heading)
+rp_cases = [
+    ({"subject": "Re: 給湯器の故障について", "body": "佐藤様\nお問い合わせありがとうございます。担当者より改めてご連絡いたします。", "citations": []}, ""),
+    ({"subject": "Re: 給湯器の故障について", "body": "佐藤様\n修理は無料で、5日以内に必ず直します。3年前の製品ですね。", "citations": []}, ""),
+    ({"subject": "Re: 値引きの件", "body": "値引きや無料の対応は、社長の承認を取ってからお伝えします。明日10時に伺います。",
+      "citations": [{"doc_id": d007.doc_id, "section_id": d007.section_id, "quote": "値引きや無料の対応は、営業担当だけでは決めません。"}, {"doc_id": "D099", "section_id": "s01", "quote": "存在しない資料の文をここに書きます"}]}, "明日10時に伺えます"),
+    ({"subject": None, "body": "", "citations": []}, ""),
+]
+out["reply"] = []
+for d, m in rp_cases:
+    for confirmed in ([], ["body"]):
+        req = ReplyRequest(inquiry=inq, memo=m, draft=ReplyDraft(**d), confirmed=confirmed)
+        res = drafts.check_reply(req, all_secs)
+        out["reply"].append({"request": req.model_dump(mode="json"), "result": res.model_dump(mode="json"),
+                             "final": drafts.reply_text(req, res, json.loads((C / "company.json").read_text(encoding="utf-8"))) if res.complete else None})
+mr = MockReader(C / "samples")
+route_texts = ["今月の請求書を作って", "先月分の請求書をお願い", "来月から3か月の点検案内を出して", "見積書の有効期限は？", "納期変更のお詫び文を書いて",
+               "現場スタッフの求人を作って", "見積の問い合わせに返信して", "こんにちは", inq, (C / "samples" / "mail_02_manufacturing.txt").read_text(encoding="utf-8"),
+               "有給は何日前までに出す？", "給湯器の交換時期のお知らせ"]
+out["route"] = [[t, mr.route(t).model_dump()] for t in route_texts]
+json.dump(out, open(sys.argv[1], "w"), ensure_ascii=False, indent=1, default=str)
+print("drafts", len(out["job_post"]), len(out["reply"]), "routes", len(out["route"]))
