@@ -85,7 +85,11 @@ def _load_one(path: Path) -> Skill:
     missing = [k for k in TYPES[stype] if not settings.get(k)]
     if missing:
         raise SkillError(f"{path.name}：settings に {', '.join(missing)} がありません。")
-    return Skill(id=sid, type=stype, name=name, note=str(raw.get("note") or ""), roles=roles, order=int(raw.get("order", 100)), settings=settings)
+    try:
+        order = int(raw.get("order", 100))
+    except (TypeError, ValueError) as e:
+        raise SkillError(f"{path.name}：order は数で書いてください。") from e
+    return Skill(id=sid, type=stype, name=name, note=str(raw.get("note") or ""), roles=roles, order=order, settings=settings)
 
 
 def load_skills(tenant: Tenant) -> list[Skill]:
@@ -97,6 +101,25 @@ def load_skills(tenant: Tenant) -> list[Skill]:
         for key in TYPES[s.type]:
             s.file(tenant, key)
     return sorted(skills, key=lambda s: (s.order, s.id))
+
+
+def load_skills_safe(tenant: Tenant) -> tuple[list[Skill], list[str]]:
+    """書き方の誤ったスキルだけを外して読む。（使えるスキル, 誤りの説明）。誤りは管理者の画面に出す。"""
+    from .tenants import TenantError
+
+    d = tenant.path("skills")
+    if not d.is_dir():
+        return [], []
+    skills, errors = [], []
+    for p in sorted(d.glob("*.yaml")):
+        try:
+            s = _load_one(p)
+            for key in TYPES[s.type]:
+                s.file(tenant, key)
+            skills.append(s)
+        except (SkillError, TenantError) as e:
+            errors.append(str(e))
+    return sorted(skills, key=lambda s: (s.order, s.id)), errors
 
 
 def skill_for(skills: list[Skill], role: str, skill_id: Optional[str] = None, stype: Optional[str] = None) -> Optional[Skill]:

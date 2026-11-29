@@ -20,7 +20,7 @@ from typing import Optional
 from .config import parse_tax_rate
 
 COMPANY_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,39}$")
-PBKDF2_ITERATIONS = 240_000
+PBKDF2_ITERATIONS = 600_000
 
 
 def hash_password(password: str, salt: Optional[bytes] = None, iterations: int = PBKDF2_ITERATIONS) -> str:

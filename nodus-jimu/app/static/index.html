@@ -16,6 +16,7 @@
     <span id="companyName" class="text-[var(--sub)]"></span>
     <span id="mockTag" class="text-sm text-[var(--sub)] border border-[var(--line)] rounded px-2 py-0.5" hidden>見本モード</span>
     <span id="userName" class="ml-auto text-sm text-[var(--sub)]"></span>
+    <button id="pwLink" class="text-sm text-[var(--sub)] underline" type="button">パスワード変更</button>
     <button id="adminLink" class="text-sm underline" type="button" hidden>管理</button>
     <button id="logout" class="text-sm text-[var(--sub)] underline" type="button">ログアウト</button>
   </div>
@@ -32,9 +33,10 @@
         <button class="btn btn-primary px-8" type="submit">頼む</button>
       </div>
       <p id="askMsg" class="mt-3 text-[var(--warn)] font-semibold" role="alert" hidden></p>
-      <p class="mt-2 text-sm text-[var(--sub)]">例）見積の有効期限は？　有給はいつまでに届ける？</p>
+      <p id="examples" class="mt-2 text-sm text-[var(--sub)]" hidden>例）<button type="button" class="underline" data-example="見積書の有効期限は何日ですか">見積の有効期限は？</button>　<button type="button" class="underline" data-example="有給休暇は何日前までに届けますか">有給はいつまでに届ける？</button></p>
     </form>
     <p id="usageNote" class="rounded-lg px-4 py-3 font-semibold banner-warn" role="status" hidden></p>
+    <ul id="skillErrors" class="issues card p-4" hidden></ul>
     <div id="skillButtons" class="grid gap-4 md:grid-cols-2 xl:grid-cols-4"></div>
   </section>
 
@@ -162,7 +164,7 @@
         <button class="btn btn-primary px-8" type="submit">聞く</button>
       </form>
       <div id="qaAnswer" class="mt-5" hidden></div>
-      <ul id="qaHistory" class="mt-6 space-y-1 text-sm text-[var(--sub)]"></ul>
+      <div id="qaHistoryBox" class="mt-6" hidden><p class="text-sm font-semibold mb-1">前に聞いたこと</p><ul id="qaHistory" class="space-y-1 text-sm text-[var(--sub)]"></ul></div>
     </div>
 
     <!-- 管理 -->
@@ -181,7 +183,7 @@
         <div><label class="block text-sm font-semibold mb-1" for="admRole">役割</label><select id="admRole" class="field" style="width:120px"><option value="staff">一般</option><option value="admin">管理者</option></select></div>
         <button class="btn btn-plain" type="submit">社員を足す</button>
       </form>
-      <p id="admPw" class="mt-3 rounded-lg px-4 py-3 font-semibold banner-ok" role="status" hidden></p>
+      <div id="admPw" class="mt-3 rounded-lg px-4 py-3 font-semibold banner-ok flex flex-wrap items-center gap-3" role="status" hidden><span id="admPwText"></span><button id="admPwOk" class="btn btn-plain btn-small" type="button">控えました</button></div>
       <h3 class="font-bold mt-6 mb-2">記録（新しい順）</h3>
       <table class="tbl" aria-label="記録">
         <colgroup><col style="width:110px"><col style="width:120px"><col style="width:190px"><col></colgroup>
@@ -189,6 +191,15 @@
         <tbody id="admLog"></tbody>
       </table>
     </div>
+
+    <!-- パスワード変更 -->
+    <form id="p-password" class="max-w-[380px] space-y-3" hidden>
+      <div><label class="block text-sm font-semibold mb-1" for="pwCur">今のパスワード</label><input id="pwCur" type="password" class="field" autocomplete="current-password"></div>
+      <div><label class="block text-sm font-semibold mb-1" for="pwNew">新しいパスワード（8文字以上）</label><input id="pwNew" type="password" class="field" autocomplete="new-password"></div>
+      <div><label class="block text-sm font-semibold mb-1" for="pwNew2">もう一度</label><input id="pwNew2" type="password" class="field" autocomplete="new-password"></div>
+      <button class="btn btn-primary" type="submit">変える</button>
+      <p id="pwDone" class="text-[var(--ok)] font-semibold" role="status" hidden>パスワードを変えました。</p>
+    </form>
 
     <!-- 仕上げ -->
     <div id="finishBar" class="mt-6 pt-5 border-t border-[var(--line)] flex flex-wrap items-center gap-4">
@@ -295,6 +306,11 @@ async function init() {
   show($("#mockTag"), S.me.mock);
   show($("#adminLink"), S.me.user.role === "admin");
   $("#skillButtons").innerHTML = S.me.skills.map((s) => `<button class="jobbtn" type="button" data-skill="${esc(s.id)}"><span class="text-lg font-bold">${esc(s.name)}</span><span class="text-sm text-[var(--sub)]">${esc(s.note)}</span></button>`).join("");
+  const qaSkill = S.me.skills.find((s) => s.type === "knowledge_qa");
+  show($("#examples"), !!qaSkill);
+  const errs = S.me.skill_errors || [];
+  $("#skillErrors").innerHTML = errs.map((e) => `<li>スキルの設定に誤りがあり、出していません：${esc(e)}</li>`).join("");
+  show($("#skillErrors"), errs.length > 0);
   const u = S.me.usage;
   if (u && u.level !== "ok") {
     $("#usageNote").textContent = u.level === "over" ? "今月の使用量が上限に達しました。読み取りや質問は止まっています。" : "今月の使用量が上限の8割をこえました。";
@@ -303,8 +319,8 @@ async function init() {
 }
 
 // 画面の種類（スキルの型）
-const PANELS = ["estimate", "invoice_batch", "notice_batch", "knowledge_qa", "admin"];
-const PANEL_ID = { estimate: "p-estimate", invoice_batch: "p-invoices", notice_batch: "p-notices", knowledge_qa: "p-knowledge_qa", admin: "p-admin" };
+const PANELS = ["estimate", "invoice_batch", "notice_batch", "knowledge_qa", "admin", "password"];
+const PANEL_ID = { estimate: "p-estimate", invoice_batch: "p-invoices", notice_batch: "p-notices", knowledge_qa: "p-knowledge_qa", admin: "p-admin", password: "p-password" };
 
 function openSkill(skillId, params = {}) {
   const skill = S.me.skills.find((s) => s.id === skillId);
@@ -317,13 +333,14 @@ function openPanel(type, title, skillId, params = {}) {
   show($("#home"), false); show($("#job"), true);
   $("#jobTitle").textContent = title;
   for (const p of PANELS) show($("#" + PANEL_ID[p]), p === type);
-  show($("#finishBar"), type !== "knowledge_qa" && type !== "admin");
+  show($("#finishBar"), !["knowledge_qa", "admin", "password"].includes(type));
   setErr(""); show($("#finishDone"), false);
   if (type === "estimate") Est.open(skillId);
   if (type === "invoice_batch") Inv.open(skillId, params.month, params.period_unknown);
   if (type === "notice_batch") Nt.open(skillId, params.start_month, params.end_month, params.period_unknown);
   if (type === "knowledge_qa") QA.open(skillId, params.question);
   if (type === "admin") Adm.open();
+  if (type === "password") { $("#p-password").reset(); show($("#pwDone"), false); $("#pwCur").focus(); }
   window.scrollTo(0, 0);
 }
 
@@ -343,6 +360,20 @@ $("#askForm").addEventListener("submit", async (e) => {
 });
 $("#skillButtons").addEventListener("click", (e) => { const b = e.target.closest("[data-skill]"); if (b) openSkill(b.dataset.skill); });
 $("#adminLink").addEventListener("click", () => openPanel("admin", "管理", null));
+$("#pwLink").addEventListener("click", () => openPanel("password", "パスワード変更", null));
+$("#examples").addEventListener("click", (e) => {
+  const q = e.target.closest("[data-example]")?.dataset.example;
+  const s = S.me.skills.find((x) => x.type === "knowledge_qa");
+  if (q && s) openSkill(s.id, { question: q });
+});
+$("#p-password").addEventListener("submit", async (e) => {
+  e.preventDefault(); setErr(""); show($("#pwDone"), false);
+  if ($("#pwNew").value !== $("#pwNew2").value) { setErr("新しいパスワードが2回とも同じになっていません。"); return; }
+  try {
+    await postJSON("/api/me/password", { current: $("#pwCur").value, new: $("#pwNew").value });
+    $("#p-password").reset(); show($("#pwDone"), true);
+  } catch (err) { setErr(err.message); }
+});
 $("#back").addEventListener("click", goHome);
 $("#logout").addEventListener("click", async () => { await api("/api/logout", { method: "POST" }); location.href = "/"; });
 $("#finishBtn").addEventListener("click", async () => {
@@ -795,6 +826,7 @@ const QA = (() => {
       render(q, r);
       history.unshift(q);
       $("#qaHistory").innerHTML = history.slice(1, 6).map((h) => `<li><button type="button" class="underline" data-again="${esc(h)}">${esc(h)}</button></li>`).join("");
+      show($("#qaHistoryBox"), history.length > 1);
     } catch (e) { setErr(e.message); }
     finally { busy(false); }
   }
@@ -817,6 +849,14 @@ const QA = (() => {
 // ---------------------------------------------------------------- 管理
 const Adm = (() => {
   async function open() { setErr(""); show($("#admPw"), false); await Promise.all([users(), usage(), logs()]); }
+
+  // 仮のパスワードは一度だけ見せる（画面を移る・読み込み直すと、もう見られない）。控えたら消す
+  function showPw(text) {
+    $("#admPwText").textContent = `${text}（ほかの画面に移ると、もう見られません。本人に伝えて、ログイン後に変えてもらってください）`;
+    show($("#admPw"), true);
+    $("#admPw").scrollIntoView({ block: "center" });
+  }
+  $("#admPwOk").addEventListener("click", () => { $("#admPwText").textContent = ""; show($("#admPw"), false); });
 
   async function users() {
     const r = await (await api("/api/admin/users")).json();
@@ -847,7 +887,7 @@ const Adm = (() => {
     try {
       if (b.dataset.reset) {
         const r = await (await api(`/api/admin/users/${b.dataset.reset}/reset`, { method: "POST" })).json();
-        $("#admPw").textContent = `新しい仮のパスワード：${r.password}（この画面を閉じると、もう見られません）`; show($("#admPw"), true);
+        showPw(`新しい仮のパスワード：${r.password}`);
       } else if (b.dataset.active) {
         await postJSON(`/api/admin/users/${b.dataset.active}/active`, { active: b.dataset.to === "1" });
       }
@@ -858,8 +898,7 @@ const Adm = (() => {
     e.preventDefault(); setErr(""); show($("#admPw"), false);
     try {
       const r = await (await postJSON("/api/admin/users", { name: $("#admName").value, login_id: $("#admLogin").value, role: $("#admRole").value })).json();
-      $("#admPw").textContent = `${r.user.name}さんを足しました。ログインID：${r.user.login_id}　仮のパスワード：${r.password}（この画面を閉じると、もう見られません）`;
-      show($("#admPw"), true);
+      showPw(`${r.user.name}さんを足しました。ログインID：${r.user.login_id}　仮のパスワード：${r.password}`);
       $("#admName").value = ""; $("#admLogin").value = "";
       await Promise.all([users(), logs()]);
     } catch (err) { setErr(err.message); }

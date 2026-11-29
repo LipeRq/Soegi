@@ -19,7 +19,15 @@ log = logging.getLogger(__name__)
 
 
 class AIError(Exception):
-    """画面にそのまま出せる日本語のメッセージ。"""
+    """画面にそのまま出せる日本語のメッセージ。答えが返ってから止めたとき（断られた・長すぎた）は usage を持つ。"""
+
+    def __init__(self, message: str, usage: "Optional[Usage]" = None):
+        super().__init__(message)
+        self.usage = usage
+
+
+BAD_REQUEST = "AIサービスが受け付けませんでした（ファイルが大きすぎる・壊れている、または設定の誤り）。"
+TIMEOUT_SECONDS = 120
 
 
 @dataclass(frozen=True)
@@ -63,7 +71,7 @@ class ClaudeLLM:
         if client is None:
             import anthropic
 
-            client = anthropic.Anthropic(api_key=api_key)
+            client = anthropic.Anthropic(api_key=api_key, timeout=TIMEOUT_SECONDS)
         self.client, self.model, self.effort, self.fallbacks = client, model, effort, fallbacks
 
     @staticmethod
@@ -105,7 +113,7 @@ class ClaudeLLM:
             raise AIError("混み合っています。少し待ってからお試しください。") from e
         except anthropic.BadRequestError as e:
             log.warning("anthropic bad request: %s", e)
-            raise AIError("この内容は読み取れませんでした（大きすぎる・壊れている など）。") from e
+            raise AIError(BAD_REQUEST) from e
         except anthropic.APIStatusError as e:
             log.warning("anthropic status error: %s", e)
             raise AIError("AIサービスでエラーが起きました。もう一度お試しください。") from e
@@ -120,13 +128,14 @@ class ClaudeLLM:
             cache_read_tokens=getattr(u, "cache_read_input_tokens", 0) or 0,
             cache_write_tokens=getattr(u, "cache_creation_input_tokens", 0) or 0,
         )
+        # 答えが返ってから止めるときも、使った量は数える（AIError に持たせる）
         if resp.stop_reason == "refusal":
-            raise AIError("この内容は扱えませんでした。手で入力してください。")
+            raise AIError("この内容は扱えませんでした。手で入力してください。", usage)
         if resp.stop_reason == "max_tokens":
-            raise AIError("長すぎて最後まで読み取れませんでした。")
+            raise AIError("長すぎて最後まで読み取れませんでした。", usage)
         text = next((b.text for b in resp.content if getattr(b, "type", None) == "text"), None)
         if not text:
-            raise AIError("AIの答えが空でした。")
+            raise AIError("AIの答えが空でした。", usage)
         return text, usage
 
 
@@ -169,11 +178,13 @@ class GeminiLLM:
     def __init__(self, model: str, api_key: Optional[str] = None, project: Optional[str] = None, location: str = "asia-northeast1", client=None):
         if client is None:
             from google import genai
+            from google.genai import types
 
+            http = types.HttpOptions(timeout=TIMEOUT_SECONDS * 1000)  # ミリ秒
             if project:  # Google Cloud（Vertex AI）。東京で処理する
-                client = genai.Client(vertexai=True, project=project, location=location)
+                client = genai.Client(vertexai=True, project=project, location=location, http_options=http)
             else:  # Gemini API（有料の鍵を使うこと。無料枠は入力が改善に使われることがある）
-                client = genai.Client(api_key=api_key)
+                client = genai.Client(api_key=api_key, http_options=http)
         self.client, self.model = client, model
 
     @staticmethod
@@ -189,6 +200,7 @@ class GeminiLLM:
         return out
 
     def call_json(self, system: str, parts: list[Part], schema: dict, name: str) -> tuple[str, Usage]:
+        import httpx
         from google.genai import errors, types
 
         config = types.GenerateContentConfig(
@@ -205,12 +217,16 @@ class GeminiLLM:
                 raise AIError("AIサービスの鍵・権限が正しくありません。") from e
             if getattr(e, "code", None) == 429:
                 raise AIError("混み合っています。少し待ってからお試しください。") from e
-            raise AIError("この内容は読み取れませんでした（大きすぎる・壊れている など）。") from e
+            raise AIError(BAD_REQUEST) from e
         except errors.APIError as e:
             log.warning("gemini api error: %s", e)
             raise AIError("AIサービスでエラーが起きました。もう一度お試しください。") from e
-        except OSError as e:
+        except (httpx.HTTPError, OSError) as e:  # つながらない・時間切れ
+            log.warning("gemini connection error: %s", e)
             raise AIError("AIサービスにつながりませんでした。") from e
+        except Exception as e:  # SDK の思わぬ例外も、画面には日本語で出す
+            log.exception("gemini unexpected error")
+            raise AIError("AIサービスでエラーが起きました。もう一度お試しください。") from e
         m = getattr(resp, "usage_metadata", None)
         cached = getattr(m, "cached_content_token_count", 0) or 0
         usage = Usage(
@@ -222,16 +238,16 @@ class GeminiLLM:
         )
         feedback = getattr(resp, "prompt_feedback", None)
         if feedback is not None and getattr(feedback, "block_reason", None):
-            raise AIError("この内容は扱えませんでした。手で入力してください。")
+            raise AIError("この内容は扱えませんでした。手で入力してください。", usage)
         cands = getattr(resp, "candidates", None) or []
         reason = str(getattr(cands[0], "finish_reason", "") or "") if cands else ""
         if "MAX_TOKENS" in reason:
-            raise AIError("長すぎて最後まで読み取れませんでした。")
+            raise AIError("長すぎて最後まで読み取れませんでした。", usage)
         if any(k in reason for k in ("SAFETY", "PROHIBITED", "BLOCKLIST", "RECITATION")):
-            raise AIError("この内容は扱えませんでした。手で入力してください。")
+            raise AIError("この内容は扱えませんでした。手で入力してください。", usage)
         text = getattr(resp, "text", None)
         if not text:
-            raise AIError("AIの答えが空でした。")
+            raise AIError("AIの答えが空でした。", usage)
         return text, usage
 
 

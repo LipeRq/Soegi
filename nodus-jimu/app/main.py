@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from collections import defaultdict, deque
 from datetime import date, datetime
@@ -26,7 +27,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .config import Settings, load_settings, parse_yen
 from .core.excel import ExportError
-from .core.knowledge import KnowledgeBase
+from .core.knowledge import KnowledgeBase, mask_personal_info
 from .core.llm import ClaudeLLM, GeminiLLM
 from .core.metering import MeteredLLM, PriceTable, cap_status, month_of
 from .core.money import MasterError, PriceMaster
@@ -36,8 +37,8 @@ from .core.store import ROLES, Store, StoreError, User
 from .jobs import estimate, invoices, notices, qa
 from .jobs.invoices import LedgerError
 from .schemas import EstimateRequest, InvoiceRequest, NoticeRequest
-from .skills import JOB_TO_TYPE, Skill, SkillError, load_skills, skill_for
-from .tenants import Tenant, TenantError, TenantStore
+from .skills import JOB_TO_TYPE, Skill, load_skills_safe, skill_for
+from .tenants import Tenant, TenantError, TenantStore, hash_password, verify_password
 
 log = logging.getLogger("bantou")
 logging.basicConfig(level=logging.INFO)
@@ -83,8 +84,11 @@ def today() -> date:
 # ---------------------------------------------------------------------------
 # ログイン
 # ---------------------------------------------------------------------------
+# 回数の制限はこのプロセスの中だけで数える。uvicorn は1プロセス（--workers 1）で動かすこと
 _fails: dict[str, deque] = defaultdict(deque)
-FAIL_LIMIT, FAIL_WINDOW = 10, 300
+FAIL_LIMIT, FAIL_WINDOW, FAIL_KEYS = 10, 300, 10_000
+_DUMMY_HASH = hash_password("dummy-password")
+_LOGIN_ID_RE = re.compile(r"^[a-z0-9._-]{1,40}$")
 
 
 def _too_many(key: str, t0: float) -> bool:
@@ -106,17 +110,26 @@ def login(body: LoginBody, request: Request) -> dict:
     t0 = time.monotonic()
     for key in [k for k, v in _fails.items() if not v or t0 - v[-1] > FAIL_WINDOW]:
         del _fails[key]
+    if len(_fails) > FAIL_KEYS:  # でたらめな会社コードやIDで表を膨らませられないように
+        for key in sorted(_fails, key=lambda k: _fails[k][-1])[: len(_fails) - FAIL_KEYS // 2]:
+            del _fails[key]
     ip = request.client.host if request.client else "?"
     account = f"{body.company.strip().lower()}/{body.login_id.strip().lower()}"
     if _too_many(ip, t0) or _too_many(account, t0):
         raise HTTPException(429, "続けて間違えたため、5分ほど待ってからお試しください。")
     tenant = tenants.get(body.company)
-    user = tenant.store.authenticate(body.login_id, body.password) if tenant else None
+    if tenant is None:
+        verify_password(body.password, _DUMMY_HASH)  # 会社コードの有無を、かかる時間で当てられないように
+        user = None
+    else:
+        user = tenant.store.authenticate(body.login_id, body.password)
     if tenant is None or user is None:
         _fails[ip].append(t0)
         _fails[account].append(t0)
         if tenant is not None:
-            tenant.store.log("login_failed", None, detail={"login_id": body.login_id.strip().lower()}, now=now())
+            lid = body.login_id.strip().lower()
+            # ID の欄にパスワードを打った場合などに、そのまま残さない
+            tenant.store.log("login_failed", None, detail={"login_id": lid if _LOGIN_ID_RE.match(lid) else "（形の違う入力）"}, now=now())
         raise HTTPException(401, "会社コード・ログインID・パスワードのどれかが違います。")
     request.session.clear()
     request.session.update({"company": tenant.id, "uid": user.id})
@@ -139,10 +152,7 @@ class Ctx:
         self.store: Store = tenant.store
 
     def skills(self) -> list[Skill]:
-        try:
-            return load_skills(self.tenant)
-        except SkillError as e:
-            raise HTTPException(500, f"スキルの設定が正しくありません：{e}") from e
+        return load_skills_safe(self.tenant)[0]  # 書き方の誤ったスキルだけを外す（誤りは管理者の画面に出す）
 
     def skill(self, skill_id: str, stype: str) -> Skill:
         s = skill_for(self.skills(), self.user.role, skill_id=skill_id, stype=stype)
@@ -188,8 +198,19 @@ def mock_reason(t: Tenant) -> Optional[str]:
 
 
 def cap_of(t: Tenant) -> Optional[Decimal]:
+    """月の上限。会社の設定が優先。上限 0 は「AIを使わない」。"""
     raw = t.ai.get("monthly_cap_yen")
-    return parse_yen(raw) if raw is not None else settings.default_monthly_cap_yen
+    try:
+        return parse_yen(raw) if raw is not None else settings.default_monthly_cap_yen
+    except ValueError as e:
+        raise HTTPException(500, "会社の設定（monthly_cap_yen）が正しくありません。") from e
+
+
+def masks(t: Tenant, skill: Optional[Skill] = None) -> bool:
+    """AIに送る前に個人情報らしい文字を伏せるか（スキルの設定 → 会社の設定 → 伏せる）。"""
+    if skill is not None and "mask_personal_info" in skill.settings:
+        return bool(skill.settings["mask_personal_info"])
+    return bool(t.ai.get("mask_personal_info", True))
 
 
 def reader_of(ctx: Ctx, skill: Optional[Skill]):
@@ -254,7 +275,23 @@ def me(ctx: Ctx = Depends(current)) -> dict:
     }
     if ctx.user.is_admin:
         out["usage"] = cap_status(ctx.store, cap_of(t), now())
+        out["skill_errors"] = load_skills_safe(t)[1]
     return out
+
+
+class PasswordBody(BaseModel):
+    current: str = Field(..., max_length=200)
+    new: str = Field(..., max_length=200)
+
+
+@app.post("/api/me/password")
+def change_password(body: PasswordBody, ctx: Ctx = Depends(current)) -> dict:
+    try:
+        ctx.store.change_password(ctx.user.id, body.current, body.new)
+    except StoreError as e:
+        raise HTTPException(400, str(e)) from e
+    ctx.log("password_change")
+    return {"ok": True}
 
 
 async def _read_upload(file: Optional[UploadFile]) -> tuple[str, Optional[bytes]]:
@@ -289,8 +326,9 @@ async def request_job(text: Optional[str] = Form(None), file: Optional[UploadFil
         raise HTTPException(400, "頼みたいことを書いてください。")
     if len(text) > 500:
         raise HTTPException(400, "500文字までで書いてください。")
+    sent = mask_personal_info(text)[0] if masks(ctx.tenant) else text  # 頼みごとの文も、伏せてからAIに送る
     try:
-        route = reader_of(ctx, None).route(text)
+        route = reader_of(ctx, None).route(sent)
     except ExtractionError as e:
         raise HTTPException(400, str(e)) from e
     s = skill_for(skills, ctx.user.role, stype=JOB_TO_TYPE.get(route.job or "", ""))
@@ -496,15 +534,12 @@ def _kb_sections(ctx: Ctx, s: Skill):
 @app.post("/api/skills/{sid}/ask")
 def ask(sid: str, body: AskBody, ctx: Ctx = Depends(current)) -> dict:
     s = ctx.skill(sid, "knowledge_qa")
-    mask = s.settings.get("mask_personal_info", ctx.tenant.ai.get("mask_personal_info", True))
     try:
-        result = qa.ask(body.question, _kb_sections(ctx, s), reader_of(ctx, s), mask=bool(mask))
+        result = qa.ask(body.question, _kb_sections(ctx, s), reader_of(ctx, s), mask=masks(ctx.tenant, s))
     except qa.QAError as e:
         raise HTTPException(400, str(e)) from e
     except ExtractionError as e:
         raise HTTPException(400, str(e)) from e
-    from .core.knowledge import mask_personal_info
-
     ctx.log("qa.ask", s, question=mask_personal_info(body.question)[0], found=result.found,
             citations=[f"{c['doc_id']}#{c['section_id']}" for c in result.citations], invalid_citations=result.invalid_citations)
     return result.public()
@@ -582,7 +617,7 @@ ACTION_LABELS = {
     "login": "ログイン", "login_failed": "ログイン失敗", "logout": "ログアウト",
     "estimate.read": "見積：注文を読み取り", "estimate.finish": "見積：Excelを作成",
     "invoices.finish": "請求：まとめて作成", "notices.draft": "案内：本文の下書き", "notices.finish": "案内：まとめて作成",
-    "qa.ask": "質問", "admin.user_add": "社員を追加", "admin.user_active": "社員の利用を変更", "admin.user_reset": "パスワードを再発行",
+    "qa.ask": "質問", "password_change": "パスワードを変更", "admin.user_add": "社員を追加", "admin.user_active": "社員の利用を変更", "admin.user_reset": "パスワードを再発行",
 }
 
 
@@ -594,7 +629,14 @@ def _yen(v) -> str:
 
 
 def describe(action: str, d: dict) -> str:
-    """記録の中身を、管理者が読める日本語の一文にする。"""
+    """記録の中身を、管理者が読める日本語の一文にする。記録が壊れていても一覧は出す。"""
+    try:
+        return _describe(action, d)
+    except (TypeError, ValueError, AttributeError):
+        return ""
+
+
+def _describe(action: str, d: dict) -> str:
     role = {"admin": "管理者", "staff": "一般"}
     if action in ("admin.user_add",):
         return f"ログインID {d.get('login_id')}（{role.get(d.get('role'), d.get('role'))}）"

@@ -304,13 +304,16 @@ def docs_text(sections: list[Section]) -> str:
 # ---------------------------------------------------------------------------
 # 照合
 # ---------------------------------------------------------------------------
+MIN_QUOTE = 8  # 引用は8文字以上（見出しや短い言葉だけでは照合を通さない）
+
+
 def _match_norm(s: str) -> str:
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", s or "")).rstrip("。．.")
 
 
 def quote_in_text(quote: str, text: str) -> bool:
     q = _match_norm(quote)
-    if len(q) < 4:
+    if len(q) < MIN_QUOTE:
         return False
     t = _match_norm(text)
     if q in t:
@@ -343,12 +346,18 @@ def verify_citations(sections: list[Section], citations) -> tuple[list[dict], in
     return valid, invalid
 
 
+# 漢数字の数（「十日」「三回」「二週間」など。単位が続くものだけを数として見る）
+_KANJI_NUM = re.compile(r"[〇一二三四五六七八九十百千万]+(?=(?:日|か月|ヶ月|カ月|年|回|時間|分|秒|週間|週|人|名|円|枚|本|個|件|台|着|社|歳|割|階|%|％))")  # 「一度」「一番」は言い回しなので数に入れない
+
+
 def numbers_in(s: str) -> set[str]:
-    return set(re.findall(r"\d+(?:\.\d+)?", unicodedata.normalize("NFKC", (s or "").replace(",", ""))))
+    """数字（算用数字と、単位の付いた漢数字）を文字のまま取り出す。計算や変換はしない。"""
+    t = unicodedata.normalize("NFKC", s or "").replace(",", "")
+    return set(re.findall(r"\d+(?:\.\d+)?", t)) | set(_KANJI_NUM.findall(t))
 
 
 def unsupported_numbers(answer: str, cited: list[Section]) -> set[str]:
-    """答えの中の数字のうち、出典の節に書かれていないもの。"""
+    """答えの中の数字のうち、出典の節に（同じ書き方で）書かれていないもの。"""
     found = set().union(*(numbers_in(s.text) for s in cited)) if cited else set()
     return numbers_in(answer) - found
 
@@ -392,7 +401,7 @@ def mock_answer(question: str, sections: list[Section]):
     for s in sections:
         for sent in re.split(r"(?<=[。！？])|\n", s.text):
             sent = sent.strip()
-            if len(sent) < 6:
+            if len(_match_norm(sent)) < MIN_QUOTE:
                 continue
             grams = set(bigrams(f"{s.heading} {sent}"))
             score = len(q & grams) / (len(q) ** 0.5 + 1)

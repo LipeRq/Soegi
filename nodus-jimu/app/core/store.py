@@ -82,6 +82,9 @@ def _row_user(r: sqlite3.Row) -> User:
     return User(id=r["id"], login_id=r["login_id"], name=r["name"], role=r["role"], active=bool(r["active"]))
 
 
+_READY: set[str] = set()  # 表を作り終えたデータベース（同じプロセスで2回目からは作らない）
+
+
 class Store:
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -91,7 +94,11 @@ class Store:
         con = sqlite3.connect(self.path, timeout=10)
         con.row_factory = sqlite3.Row
         try:
-            con.executescript(SCHEMA)
+            key = str(self.path.resolve())
+            if key not in _READY or not self.path.exists():
+                con.execute("PRAGMA journal_mode=WAL")  # 読みながら書けるように
+                con.executescript(SCHEMA)
+                _READY.add(key)
             yield con
             con.commit()
         finally:
@@ -153,6 +160,16 @@ class Store:
             con.execute("UPDATE users SET active = ? WHERE id = ?", (1 if active else 0, user_id))
             r = con.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
         return _row_user(r)
+
+    def change_password(self, user_id: int, current: str, new: str) -> None:
+        """本人がパスワードを変える。今のパスワードが合わなければ変えない。"""
+        if len(new or "") < 8:
+            raise StoreError("新しいパスワードは8文字以上にしてください。")
+        with self.connect() as con:
+            r = con.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+            if r is None or not verify_password(current or "", r["password_hash"]):
+                raise StoreError("今のパスワードが違います。")
+            con.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(new), user_id))
 
     def reset_password(self, user_id: int) -> str:
         password = secrets.token_urlsafe(9)
