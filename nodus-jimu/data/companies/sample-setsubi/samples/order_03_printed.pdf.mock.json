@@ -1,0 +1,17 @@
+{
+  "customer_name": "東北ロジ運輸株式会社",
+  "contact_person": "加藤",
+  "subject": "天童営業所 倉庫修繕用資材",
+  "delivery_date": "2026年12月12日",
+  "delivery_place": "天童市高擶 東北ロジ運輸 天童営業所",
+  "header_uncertain_fields": [],
+  "items": [
+    {"name": "単管パイプ 4m", "quantity": "40", "unit": "本", "confidence": 0.98, "uncertain_fields": [], "note": null},
+    {"name": "直交クランプ", "quantity": "120", "unit": "個", "confidence": 0.98, "uncertain_fields": [], "note": null},
+    {"name": "養生シート 1.8m×5.4m", "quantity": "15", "unit": "枚", "confidence": 0.97, "uncertain_fields": [], "note": null},
+    {"name": "2t車", "quantity": "1", "unit": "台", "confidence": 0.97, "uncertain_fields": [], "note": "資材の引き取り"},
+    {"name": "パレット回収", "quantity": "2", "unit": "回", "confidence": 0.97, "uncertain_fields": [], "note": null}
+  ],
+  "remarks_draft": "このたびはご注文をいただき、ありがとうございます。下記のとおりお見積りいたしますので、ご確認をお願いいたします。",
+  "unreadable_notes": []
+}

@@ -1,0 +1,46 @@
+{
+  "sheet": "請求書",
+  "fields": {
+    "invoice_no": {
+      "cell": "F2"
+    },
+    "issue_date": {
+      "cell": "F3"
+    },
+    "postal": {
+      "cell": "A4"
+    },
+    "address": {
+      "cell": "A5"
+    },
+    "customer_name": {
+      "cell": "A6"
+    },
+    "period": {
+      "cell": "B9"
+    },
+    "payment_terms": {
+      "cell": "B10"
+    }
+  },
+  "lines": {
+    "first_row": 16,
+    "rows": 22,
+    "columns": {
+      "date": "A",
+      "slip_no": "B",
+      "name": "C",
+      "quantity": "D",
+      "unit": "E",
+      "unit_price": "F",
+      "amount": "G"
+    }
+  },
+  "totals": {
+    "subtotal": "G38",
+    "tax_rate": "F39",
+    "tax": "G39",
+    "total": "G40",
+    "headline_total": "C13"
+  }
+}

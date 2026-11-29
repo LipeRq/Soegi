@@ -1,0 +1,14 @@
+[
+  {
+    "file": "mail_01_construction.txt",
+    "label": "注文メール（建設）"
+  },
+  {
+    "file": "fax_01_handwritten.png",
+    "label": "注文FAX（手書き）"
+  },
+  {
+    "file": "order_03_printed.pdf",
+    "label": "注文書PDF"
+  }
+]

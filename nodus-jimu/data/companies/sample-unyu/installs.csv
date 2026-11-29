@@ -1,0 +1,4 @@
+id,customer_code,category,item_name,installed_on,last_service_on,place
+A001,S01,年間契約,青果の定期便,2025-12-15,,山形市〜仙台市
+A002,S02,年間契約,部品の定期便,2026-01-10,,天童市〜郡山市
+A003,S03,保管契約,木材 20パレット,2025-06-01,2026-06-20,東根倉庫

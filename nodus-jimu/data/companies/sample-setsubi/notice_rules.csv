@@ -1,0 +1,5 @@
+category,interval_months,base,title
+給湯器,120,installed_on,給湯器の交換時期のご案内
+エアコン,24,latest,エアコン点検のご案内
+浄化槽,12,last_service_on,浄化槽の定期点検のご案内
+換気扇,120,installed_on,換気扇の交換時期のご案内

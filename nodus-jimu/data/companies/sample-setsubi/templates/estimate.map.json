@@ -1,0 +1,52 @@
+{
+  "sheet": "見積書",
+  "fields": {
+    "estimate_no": {
+      "cell": "F2"
+    },
+    "issue_date": {
+      "cell": "F3"
+    },
+    "customer_name": {
+      "cell": "A4",
+      "suffix": " 御中"
+    },
+    "contact_person": {
+      "cell": "A5",
+      "prefix": "ご担当：",
+      "suffix": " 様"
+    },
+    "subject": {
+      "cell": "B9"
+    },
+    "delivery_date": {
+      "cell": "B10"
+    },
+    "delivery_place": {
+      "cell": "B11"
+    },
+    "remarks": {
+      "cell": "A36"
+    }
+  },
+  "lines": {
+    "first_row": 16,
+    "rows": 15,
+    "columns": {
+      "no": "A",
+      "name": "B",
+      "spec": "C",
+      "quantity": "D",
+      "unit": "E",
+      "unit_price": "F",
+      "amount": "G"
+    }
+  },
+  "totals": {
+    "subtotal": "G31",
+    "tax_rate": "F32",
+    "tax": "G32",
+    "total": "G33",
+    "headline_total": "C14"
+  }
+}

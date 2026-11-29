@@ -1,0 +1,11 @@
+{
+  "name": "株式会社サンプル設備工業",
+  "address": "〒990-0000 山形県山形市本町1-2-3",
+  "tel": "023-000-0000",
+  "registration_no": "T0000000000001（見本）",
+  "bank": "見本銀行 本店 普通 0000001 カ）サンプルセツビコウギョウ",
+  "own_names": [
+    "株式会社サンプル設備工業"
+  ],
+  "password_hash": "pbkdf2_sha256$240000$Lr7KUXCFz5/45PoMa/UaeA==$BPP96LiaQkwYetcibyJ6bdU74dMDjs5NniofIpIDBFQ="
+}

@@ -1,0 +1,11 @@
+{
+  "name": "見本運輸株式会社",
+  "address": "〒999-3700 山形県東根市大字見本100",
+  "tel": "0237-00-0000",
+  "registration_no": "T0000000000002（見本）",
+  "bank": "見本銀行 東根支店 普通 0000002 ミホンウンユ（カ",
+  "own_names": [
+    "見本運輸株式会社"
+  ],
+  "password_hash": "pbkdf2_sha256$240000$GlZ2W28uRDo/nhod7uNN5Q==$rDhM3Y51827wGjhc6qC4M0the3JUgLMqolT6VGiSiOw="
+}

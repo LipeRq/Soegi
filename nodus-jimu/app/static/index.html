@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>事務まかせ</title>
+<!-- Tailwind CSS（CDN と同じファイルを同梱。社内LANだけの環境でも崩れないように） -->
+<script src="/static/vendor/tailwindcss-browser-4.1.11.js"></script>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="bg-[var(--paper)] text-[var(--ink)]">
+
+<header class="bg-white border-b border-[var(--line)]">
+  <div class="max-w-[1240px] mx-auto px-4 h-14 flex items-center gap-4">
+    <h1 class="text-xl font-bold">事務まかせ</h1>
+    <span id="companyName" class="text-[var(--sub)]"></span>
+    <span id="mockTag" class="text-sm text-[var(--sub)] border border-[var(--line)] rounded px-2 py-0.5" hidden>見本モード</span>
+    <button id="logout" class="ml-auto text-sm text-[var(--sub)] underline" type="button">ログアウト</button>
+  </div>
+</header>
+
+<main class="max-w-[1240px] mx-auto px-4 py-5">
+
+  <!-- はじめの画面 -->
+  <section id="home" class="space-y-4">
+    <form id="askForm" class="card p-5">
+      <label for="ask" class="block text-lg font-bold mb-2">頼みたいこと</label>
+      <div class="flex gap-3">
+        <input id="ask" class="field text-lg" placeholder="例）今月の請求書をぜんぶ作って" maxlength="500">
+        <button class="btn btn-primary px-8" type="submit">頼む</button>
+      </div>
+      <p id="askMsg" class="mt-3 text-[var(--warn)] font-semibold" role="alert" hidden></p>
+    </form>
+    <div class="grid gap-4 md:grid-cols-3">
+      <button class="jobbtn" type="button" data-job="estimate"><span class="text-lg font-bold">見積書を作る</span><span class="text-sm text-[var(--sub)]">注文のメール・FAX・PDFから</span></button>
+      <button class="jobbtn" type="button" data-job="invoices"><span class="text-lg font-bold">請求書をまとめて作る</span><span class="text-sm text-[var(--sub)]">取引先ぜんぶの1か月分</span></button>
+      <button class="jobbtn" type="button" data-job="notices"><span class="text-lg font-bold">案内をまとめて出す</span><span class="text-sm text-[var(--sub)]">点検・交換・更新の時期のお客さんへ</span></button>
+    </div>
+  </section>
+
+  <!-- 仕事の画面（共通の枠） -->
+  <section id="job" class="card p-5" hidden>
+    <div class="flex items-center gap-4 mb-4">
+      <button id="back" class="btn btn-plain btn-small" type="button">← もどる</button>
+      <h2 id="jobTitle" class="text-xl font-bold"></h2>
+    </div>
+    <div id="busy" class="mb-3 flex items-center gap-3 text-[var(--accent)] font-semibold" role="status" hidden><span class="spinner"></span><span>処理しています</span></div>
+    <p id="jobErr" class="mb-3 text-[var(--warn)] font-semibold" role="alert" hidden></p>
+
+    <!-- ① 見積書 -->
+    <div id="p-estimate" hidden>
+      <div class="grid gap-4 lg:grid-cols-[1fr_320px]">
+        <label id="drop" class="drop flex flex-col items-center justify-center text-center px-4 py-5 cursor-pointer" for="fileInput">
+          <span class="text-lg font-bold">注文のファイルを置く</span>
+          <span class="mt-1 text-sm text-[var(--sub)]">メール・FAXの画像・PDF</span>
+          <span class="btn btn-plain btn-small mt-3">ファイルを選ぶ</span>
+          <input id="fileInput" type="file" class="sr-only" accept=".txt,.eml,.png,.jpg,.jpeg,.pdf">
+        </label>
+        <div class="flex flex-col gap-2">
+          <details class="border border-[var(--line)] rounded-lg">
+            <summary class="cursor-pointer px-4 py-2 font-semibold">文章を貼り付ける</summary>
+            <div class="px-4 pb-3"><textarea id="pasteText" class="field" rows="5" aria-label="注文の文章"></textarea>
+            <button id="pasteBtn" class="btn btn-plain btn-small mt-2 w-full" type="button">読み取る</button></div>
+          </details>
+          <div id="sampleBox" hidden><p class="text-sm text-[var(--sub)] mb-1">見本</p><div id="samples" class="flex flex-col gap-2"></div></div>
+        </div>
+      </div>
+      <p id="loaded" class="mt-3 text-[var(--sub)]" hidden></p>
+
+      <div id="estBody" class="mt-4" hidden>
+        <div id="estBanner" class="rounded-lg px-4 py-3 font-semibold" role="status"></div>
+        <ul id="readNotes" class="mt-2 text-sm text-[var(--sub)] list-disc pl-6" hidden></ul>
+        <div class="mt-4 grid gap-5 xl:grid-cols-[290px_1fr]">
+          <details id="srcBox" class="border border-[var(--line)] rounded-lg bg-[var(--paper)] self-start xl:sticky xl:top-4" open>
+            <summary class="cursor-pointer px-4 py-2 font-semibold">原本</summary>
+            <div id="srcView" class="px-3 pb-3 max-h-[440px] xl:max-h-[640px] overflow-auto"></div>
+          </details>
+          <div class="min-w-0">
+            <div id="headerForm" class="grid gap-x-4 gap-y-3 md:grid-cols-2">
+              <div data-hf="customer_name"><label class="block text-sm font-semibold mb-1" for="h_customer_name">宛先</label><input id="h_customer_name" class="field" data-h="customer_name"><ul class="issues mt-1"></ul></div>
+              <div data-hf="contact_person"><label class="block text-sm font-semibold mb-1" for="h_contact_person">ご担当者</label><input id="h_contact_person" class="field" data-h="contact_person"><ul class="issues mt-1"></ul></div>
+              <div data-hf="subject"><label class="block text-sm font-semibold mb-1" for="h_subject">件名</label><input id="h_subject" class="field" data-h="subject"><ul class="issues mt-1"></ul></div>
+              <div data-hf="delivery_date"><label class="block text-sm font-semibold mb-1" for="h_delivery_date">納期</label><input id="h_delivery_date" class="field" data-h="delivery_date"><ul class="issues mt-1"></ul></div>
+              <div data-hf="delivery_place" class="md:col-span-2"><label class="block text-sm font-semibold mb-1" for="h_delivery_place">納入場所</label><input id="h_delivery_place" class="field" data-h="delivery_place"><ul class="issues mt-1"></ul></div>
+            </div>
+            <div class="mt-5 overflow-x-auto">
+              <table class="tbl" aria-label="見積の明細">
+                <colgroup><col style="width:30px"><col style="width:16%"><col><col style="width:74px"><col style="width:58px"><col style="width:76px"><col style="width:88px"><col style="width:104px"></colgroup>
+                <thead><tr><th>行</th><th>注文の書き方</th><th>品目</th><th>数量</th><th>単位</th><th class="num">単価</th><th class="num">金額</th><th></th></tr></thead>
+                <tbody id="lineBody"></tbody>
+              </table>
+            </div>
+            <ul id="lineIssues" class="issues mt-2"></ul>
+            <button id="addLine" class="btn btn-plain btn-small mt-3" type="button">行を足す</button>
+            <dl class="mt-4 ml-auto w-full max-w-[320px]">
+              <div class="flex justify-between py-1"><dt>小計</dt><dd id="tSub" class="money"></dd></div>
+              <div class="flex justify-between py-1"><dt id="tTaxLabel">消費税</dt><dd id="tTax" class="money"></dd></div>
+              <div class="flex justify-between py-2 border-t border-[var(--ink)] mt-1 text-xl font-bold"><dt>合計</dt><dd id="tTotal" class="money"></dd></div>
+            </dl>
+            <label class="block text-sm font-semibold mb-1 mt-3" for="h_remarks">備考（下書き）</label>
+            <textarea id="h_remarks" class="field" rows="2" data-h="remarks"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ② 請求書 -->
+    <div id="p-invoices" hidden>
+      <div class="flex flex-wrap items-end gap-4">
+        <div><label class="block text-sm font-semibold mb-1" for="invMonth">対象の月</label><select id="invMonth" class="field" style="width:180px"></select></div>
+        <p id="invSummary" class="text-lg pb-2"></p>
+      </div>
+      <div id="invBanner" class="mt-4 rounded-lg px-4 py-3 font-semibold" role="status" hidden></div>
+      <div class="mt-4 overflow-x-auto">
+        <table class="tbl" aria-label="請求先">
+          <colgroup><col style="width:28%"><col style="width:26%"><col style="width:64px"><col style="width:120px"><col></colgroup>
+          <thead><tr><th>取引先</th><th>締め・期間</th><th class="num">件数</th><th class="num">合計</th><th></th></tr></thead>
+          <tbody id="invBody"></tbody>
+        </table>
+      </div>
+      <div id="orphanBox" class="mt-5" hidden>
+        <h3 class="font-bold mb-2">どの請求にも入らない納品</h3>
+        <table class="tbl" aria-label="どの請求にも入らない納品">
+          <colgroup><col style="width:90px"><col style="width:28%"><col style="width:280px"><col><col style="width:80px"></colgroup>
+          <tbody id="orphanBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ③ 案内 -->
+    <div id="p-notices" hidden>
+      <div class="flex flex-wrap items-end gap-3">
+        <div><label class="block text-sm font-semibold mb-1" for="ntStart">時期</label><select id="ntStart" class="field" style="width:170px"></select></div>
+        <span class="pb-3">〜</span>
+        <div><select id="ntEnd" class="field" style="width:170px" aria-label="時期の終わり"></select></div>
+        <p id="ntSummary" class="text-lg pb-2 ml-2"></p>
+      </div>
+      <div id="ntBanner" class="mt-4 rounded-lg px-4 py-3 font-semibold" role="status" hidden></div>
+      <ul id="ntNotes" class="mt-2 text-sm text-[var(--sub)] list-disc pl-6" hidden></ul>
+      <div id="ntLetters" class="mt-4 grid gap-4 md:grid-cols-2"></div>
+      <h3 class="font-bold mt-6 mb-2">送る相手</h3>
+      <div class="overflow-x-auto">
+        <table class="tbl" aria-label="送る相手">
+          <colgroup><col style="width:24%"><col style="width:30%"><col style="width:120px"><col><col style="width:80px"></colgroup>
+          <thead><tr><th>お客さん</th><th>種類・対象</th><th>目安の時期</th><th></th><th></th></tr></thead>
+          <tbody id="ntBody"></tbody>
+        </table>
+      </div>
+      <div id="ntProbBox" class="mt-6" hidden>
+        <div class="flex items-center gap-3 mb-2"><h3 class="font-bold">時期が出せない記録</h3><button id="ntExcludeAll" class="btn btn-plain btn-small" type="button">まとめて外す</button></div>
+        <table class="tbl" aria-label="時期が出せない記録">
+          <colgroup><col style="width:24%"><col style="width:30%"><col><col style="width:80px"></colgroup>
+          <tbody id="ntProbBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 仕上げ -->
+    <div class="mt-6 pt-5 border-t border-[var(--line)] flex flex-wrap items-center gap-4">
+      <button id="finishBtn" class="btn btn-primary text-lg px-8 min-h-[52px]" type="button" disabled>仕上げる</button>
+      <p id="finishHint" class="text-[var(--sub)]"></p>
+    </div>
+    <p id="finishDone" class="mt-3 text-[var(--ok)] font-semibold" role="status" hidden></p>
+  </section>
+</main>
+
+<script>
+"use strict";
+// お金と日付の計算は画面ではしない。サーバー（app/jobs/）が決めた値を表示するだけ。
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const show = (el, on) => { el.hidden = !on; };
+const S = { me: null, job: null, timer: null, seq: 0 };
+
+// 数字の文字列に3桁ごとの区切りを入れる（数としての計算はしない）
+function fmt(v) {
+  if (v === null || v === undefined || v === "") return "";
+  const [i, d] = String(v).split(".");
+  const n = i.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return d ? `${n}.${d}` : n;
+}
+const yen = (v) => (v == null ? "" : `${fmt(v)}円`);
+const jpDate = (iso) => { if (!iso) return ""; const [y, m, d] = iso.split("-"); return `${+y}年${+m}月${+d}日`; };
+const jpMonth = (iso) => { if (!iso) return ""; const [y, m] = iso.split("-"); return `${+y}年${+m}月`; };
+// 税率の文字（"0.10"）を「10%」にする。文字を並べ替えるだけで計算はしない
+function pct(rate) {
+  const m = String(rate).match(/^0?\.(\d+)$/);
+  if (!m) return String(rate);
+  const d = (m[1] + "00").slice(0, Math.max(2, m[1].length));
+  const i = d.slice(0, 2).replace(/^0(?=\d)/, ""), f = d.slice(2).replace(/0+$/, "");
+  return f ? `${i}.${f}%` : `${i}%`;
+}
+const md = (iso) => { if (!iso) return ""; const [, m, d] = iso.split("-"); return `${+m}/${+d}`; };
+
+async function api(path, opts = {}) {
+  opts.headers = { ...(opts.headers || {}), "X-Requested-With": "jimu" };
+  const res = await fetch(path, opts);
+  if (res.status === 401) { location.href = "/"; throw new Error("ログインしてください。"); }
+  if (!res.ok) {
+    let msg = "うまくいきませんでした。もう一度お試しください。";
+    try { const j = await res.json(); if (typeof j.detail === "string") msg = j.detail; } catch (_) {}
+    throw new Error(msg);
+  }
+  return res;
+}
+const postJSON = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+function setErr(msg) { const e = $("#jobErr"); e.textContent = msg || ""; show(e, !!msg); }
+function busy(on) { show($("#busy"), on); }
+
+function banner(el, count, okText) {
+  show(el, true);
+  if (count > 0) { el.className = "mt-4 rounded-lg px-4 py-3 font-semibold banner-warn"; el.textContent = `赤い枠が ${count} か所あります。`; }
+  else { el.className = "mt-4 rounded-lg px-4 py-3 font-semibold banner-ok"; el.textContent = okText; }
+}
+
+function setFinish(enabled, label, hint) {
+  const b = $("#finishBtn");
+  b.disabled = !enabled;
+  b.textContent = label;
+  $("#finishHint").textContent = hint;
+}
+
+// 打っている欄の場所を覚えて、描き直したあとに戻す
+function keepFocus(render) {
+  const a = document.activeElement;
+  const key = a && a.dataset ? a.dataset.key : null;
+  const pos = a && "selectionStart" in a ? a.selectionStart : null;
+  render();
+  if (key) {
+    const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`);
+    if (el) { el.focus(); if (pos != null && "setSelectionRange" in el) try { el.setSelectionRange(pos, pos); } catch (_) {} }
+  }
+}
+
+function later(fn, ms = 300) { clearTimeout(S.timer); S.timer = setTimeout(fn, ms); }
+
+async function download(res) {
+  const blob = await res.blob();
+  const m = (res.headers.get("Content-Disposition") || "").match(/filename\*=UTF-8''([^;]+)/);
+  const name = m ? decodeURIComponent(m[1]) : "download";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return name;
+}
+
+// ---------------------------------------------------------------- はじめの画面
+async function init() {
+  try { S.me = await (await api("/api/me")).json(); } catch (e) { return; }
+  $("#companyName").textContent = S.me.company;
+  show($("#mockTag"), S.me.mock);
+  if (S.me.samples.length) {
+    $("#samples").innerHTML = S.me.samples.map((s) => `<button type="button" class="btn btn-plain btn-small justify-start" data-sample="${esc(s.file)}">${esc(s.label)}</button>`).join("");
+    show($("#sampleBox"), true);
+  }
+}
+
+const TITLES = { estimate: "見積書を作る", invoices: "請求書をまとめて作る", notices: "案内をまとめて出す" };
+
+function openJob(job, params = {}) {
+  S.job = job;
+  show($("#home"), false); show($("#job"), true);
+  $("#jobTitle").textContent = TITLES[job];
+  for (const j of Object.keys(TITLES)) show($("#p-" + j), j === job);
+  setErr(""); show($("#finishDone"), false);
+  if (job === "estimate") Est.open();
+  if (job === "invoices") Inv.open(params.month);
+  if (job === "notices") Nt.open(params.start_month, params.end_month);
+  window.scrollTo(0, 0);
+}
+
+function goHome() { S.job = null; show($("#job"), false); show($("#home"), true); $("#ask").focus(); }
+
+$("#askForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("#askMsg"); show(msg, false);
+  const text = $("#ask").value.trim();
+  if (!text) { msg.textContent = "頼みたいことを書いてください。"; show(msg, true); return; }
+  const form = new FormData(); form.append("text", text);
+  try {
+    const r = await (await api("/api/request", { method: "POST", body: form })).json();
+    if (!r.job) { msg.textContent = "どの仕事か分かりませんでした。下から選んでください。"; show(msg, true); return; }
+    openJob(r.job, r);
+  } catch (err) { msg.textContent = err.message; show(msg, true); }
+});
+$$(".jobbtn").forEach((b) => b.addEventListener("click", () => openJob(b.dataset.job)));
+$("#back").addEventListener("click", goHome);
+$("#logout").addEventListener("click", async () => { await api("/api/logout", { method: "POST" }); location.href = "/"; });
+$("#finishBtn").addEventListener("click", async () => {
+  const b = $("#finishBtn"); b.disabled = true; setErr("");
+  try {
+    const res = S.job === "estimate" ? await Est.finish() : S.job === "invoices" ? await Inv.finish() : await Nt.finish();
+    const name = await download(res);
+    const d = $("#finishDone"); d.textContent = `「${name}」を保存しました。`; show(d, true);
+    b.textContent = "もう一度作る";
+  } catch (err) { setErr(err.message); }
+  finally { b.disabled = false; }
+});
+
+// ---------------------------------------------------------------- ① 見積書
+const Est = (() => {
+  const HF = ["customer_name", "contact_person", "subject", "delivery_date", "delivery_place"];
+  const MANUAL = "__manual__";
+  let req = null, result = null, nextId = 1, srcUrl = null;
+
+  function open() {
+    if (!req) { show($("#estBody"), false); setFinish(false, "見積書を作る", "注文を入れてください。"); }
+    else apply();
+  }
+
+  async function read(form, src) {
+    setErr(""); busy(true);
+    try {
+      const data = await (await api("/api/estimate/read", { method: "POST", body: form })).json();
+      req = data.request; result = data.result; nextId = req.lines.length + 1;
+      $("#loaded").textContent = `読み込んだ注文：${src.name}`; show($("#loaded"), true);
+      renderSource(data, src);
+      const notes = data.notes || [];
+      $("#readNotes").innerHTML = notes.map((n) => `<li>${esc(n)}</li>`).join(""); show($("#readNotes"), notes.length > 0);
+      for (const f of [...HF, "remarks"]) $("#h_" + f).value = req.header[f] ?? "";
+      show($("#estBody"), true); show($("#finishDone"), false);
+      build(); apply();
+    } catch (e) { setErr(e.message); }
+    finally { busy(false); }
+  }
+
+  function renderSource(data, src) {
+    if (srcUrl) { URL.revokeObjectURL(srcUrl); srcUrl = null; }
+    const v = $("#srcView");
+    if (data.kind === "text") { v.innerHTML = `<pre class="src-pre">${esc(data.text)}</pre>`; return; }
+    srcUrl = URL.createObjectURL(src.blob);
+    if (data.kind === "image") { v.innerHTML = `<a href="${srcUrl}" target="_blank" rel="noopener" class="text-sm text-[var(--accent)] underline">大きくして見る</a><img src="${srcUrl}" alt="届いたFAX" class="mt-2 w-full border border-[var(--line)] bg-white">`; return; }
+    v.innerHTML = `<a href="${srcUrl}" target="_blank" rel="noopener" class="text-sm text-[var(--accent)] underline">大きくして見る</a><div id="pdfPages" class="mt-2 space-y-2"></div>`;
+    renderPdf(src.blob, $("#pdfPages"));
+  }
+
+  async function renderPdf(blob, box) {
+    try {
+      const pdfjs = await import("/static/vendor/pdfjs/pdf.min.mjs");
+      pdfjs.GlobalWorkerOptions.workerSrc = "/static/vendor/pdfjs/pdf.worker.min.mjs";
+      const doc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), cMapUrl: "/static/vendor/pdfjs/cmaps/", cMapPacked: true, standardFontDataUrl: "/static/vendor/pdfjs/standard_fonts/" }).promise;
+      for (let i = 1; i <= Math.min(doc.numPages, 5); i++) {
+        const page = await doc.getPage(i);
+        const vp = page.getViewport({ scale: 1.6 });
+        const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+        c.className = "w-full border border-[var(--line)] bg-white"; c.setAttribute("aria-label", `${i}ページ目`);
+        box.appendChild(c);
+        await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+      }
+    } catch (_) { box.innerHTML = `<p class="text-[var(--warn)] font-semibold">表示できません。「大きくして見る」で開いてください。</p>`; }
+  }
+
+  function options(selected, manual) {
+    const groups = new Map();
+    for (const m of S.me.master) { if (!groups.has(m.category)) groups.set(m.category, []); groups.get(m.category).push(m); }
+    let h = `<option value="">選んでください</option>`;
+    for (const [cat, items] of groups) h += `<optgroup label="${esc(cat)}">` + items.map((m) => `<option value="${esc(m.code)}"${m.code === selected ? " selected" : ""}>${esc(m.name)} ${esc(m.spec)}（${esc(m.unit)}）</option>`).join("") + `</optgroup>`;
+    return h + `<option value="${MANUAL}"${manual ? " selected" : ""}>単価表にない品（手で入れる）</option>`;
+  }
+
+  function rowHTML(l, i) {
+    const id = esc(l.line_id);
+    const src = l.source_name ? esc(l.source_name) : `<span class="text-[var(--sub)]">（足した行）</span>`;
+    const manual = l.manual ? `<div class="grid gap-2 mt-2 grid-cols-[1fr_100px]"><input class="field" data-k="manual_name" data-key="e-${id}-mn" aria-label="品名" placeholder="品名" value="${esc(l.manual_name ?? "")}"><input class="field" data-k="manual_unit_price" data-key="e-${id}-mp" aria-label="単価" placeholder="単価" inputmode="decimal" value="${esc(l.manual_unit_price ?? "")}"></div>` : "";
+    return `<tr class="row" data-id="${id}">
+      <td class="pt-3 text-[var(--sub)]">${i + 1}</td>
+      <td class="pt-3 break-all">${src}${l.note ? `<div class="text-xs text-[var(--sub)] mt-1">${esc(l.note)}</div>` : ""}</td>
+      <td><select class="field" data-k="item" data-key="e-${id}-it" aria-label="${i + 1}行目の品目">${options(l.manual ? null : l.master_code, l.manual)}</select>${manual}<div class="sugg mt-1 flex flex-wrap gap-1"></div></td>
+      <td><input class="field text-right" data-k="quantity" data-key="e-${id}-q" aria-label="${i + 1}行目の数量" inputmode="decimal" value="${esc(l.quantity ?? "")}"></td>
+      <td><input class="field text-center" data-k="unit" data-key="e-${id}-u" aria-label="${i + 1}行目の単位" value="${esc(l.unit ?? "")}"></td>
+      <td class="num pt-3 money" data-out="price"></td>
+      <td class="num pt-3 money font-semibold" data-out="amount"></td>
+      <td class="text-right"><div class="flex flex-col items-end gap-1"><button type="button" class="btn btn-plain btn-small" data-act="confirm" hidden>確認した</button><button type="button" class="text-sm text-[var(--sub)] underline px-1 py-1" data-act="delete">削除</button></div></td>
+    </tr><tr class="sub" data-msg="${id}"><td></td><td colspan="7"><ul class="issues"></ul></td></tr>`;
+  }
+
+  function build() { keepFocus(() => { $("#lineBody").innerHTML = req.lines.map(rowHTML).join(""); }); }
+  const line = (id) => req.lines.find((l) => l.line_id === id);
+
+  function apply() {
+    if (!result) return;
+    const by = new Map(result.lines.map((l) => [l.line_id, l]));
+    for (const tr of $$("#lineBody tr.row")) {
+      const r = by.get(tr.dataset.id); if (!r) continue;
+      const l = line(r.line_id);
+      const f = new Set(r.issues.map((i) => i.field));
+      const unsure = f.has("row") ? (l.uncertain_fields || []) : [];
+      tr.classList.toggle("flag", r.needs_review);
+      $('[data-k="item"]', tr).classList.toggle("need", (f.has("name") && !l.manual) || unsure.includes("name"));
+      const mn = $('[data-k="manual_name"]', tr); if (mn) mn.classList.toggle("need", f.has("name"));
+      const mp = $('[data-k="manual_unit_price"]', tr); if (mp) mp.classList.toggle("need", f.has("unit_price"));
+      $('[data-k="quantity"]', tr).classList.toggle("need", f.has("quantity") || unsure.includes("quantity"));
+      $('[data-k="unit"]', tr).classList.toggle("need", f.has("unit") || unsure.includes("unit"));
+      $('[data-out="price"]', tr).textContent = r.unit_price != null ? fmt(r.unit_price) : "";
+      $('[data-out="amount"]', tr).textContent = r.amount != null ? fmt(r.amount) : "";
+      $('[data-act="confirm"]', tr).hidden = !f.has("row");
+      $(".sugg", tr).innerHTML = r.suggestions.length ? `<span class="text-xs text-[var(--sub)] self-center">候補：</span>` + r.suggestions.map((s) => `<button type="button" class="text-sm border border-[var(--line)] rounded px-2 py-1 bg-white" data-pick="${esc(s.code)}">${esc(s.name)} ${esc(s.spec)}</button>`).join("") : "";
+      $(`tr[data-msg="${CSS.escape(r.line_id)}"] .issues`).innerHTML = r.issues.map((i) => `<li>${esc(i.message)}${(i.code === "unit_missing" || i.code === "unit_mismatch") && r.master_unit ? `（単価表：${esc(r.master_unit)}）` : ""}</li>`).join("");
+    }
+    for (const f of HF) {
+      const box = $(`[data-hf="${f}"]`);
+      const is = result.header_issues.filter((i) => i.field === f);
+      $("input", box).classList.toggle("need", is.length > 0);
+      $(".issues", box).innerHTML = is.map((i) => `<li>${esc(i.message)}${i.code === "header_uncertain" ? ` <button type="button" class="btn btn-plain btn-small ml-2" data-hconfirm="${f}">確認した</button>` : ""}</li>`).join("");
+    }
+    $("#lineIssues").innerHTML = result.header_issues.filter((i) => i.field === "lines").map((i) => `<li>${esc(i.message)}</li>`).join("");
+    $("#tSub").textContent = yen(result.subtotal);
+    $("#tTaxLabel").textContent = `消費税（${pct(result.tax_rate)}）`;
+    $("#tTax").textContent = yen(result.tax);
+    $("#tTotal").textContent = yen(result.total);
+    banner($("#estBanner"), result.review_count, "赤い枠はありません。");
+    $("#estBanner").classList.remove("mt-4");
+    setFinish(result.complete, "見積書を作る", result.complete ? "" : `赤い枠をすべて直すと押せます（あと ${result.review_count} か所）。`);
+  }
+
+  async function check() {
+    const seq = ++S.seq;
+    try {
+      const r = await (await postJSON("/api/estimate/check", req)).json();
+      if (seq !== S.seq) return;
+      result = r; apply();
+    } catch (e) { setErr(e.message); }
+  }
+
+  function touch(l, field) {
+    if (!l.uncertain_fields.includes(field)) return;
+    l.uncertain_fields = l.uncertain_fields.filter((f) => f !== field);
+    if (!l.uncertain_fields.length && l.confidence >= S.me.confidence_threshold) l.confirmed = true;
+  }
+
+  $("#lineBody").addEventListener("input", (e) => {
+    const el = e.target, tr = el.closest("tr.row"); if (!tr || !el.dataset.k || el.dataset.k === "item") return;
+    const l = line(tr.dataset.id); const k = el.dataset.k;
+    l[k] = el.value === "" ? null : el.value;
+    touch(l, k === "manual_name" ? "name" : k);
+    later(check);
+  });
+  $("#lineBody").addEventListener("change", (e) => {
+    const el = e.target; if (el.dataset.k !== "item") return;
+    const l = line(el.closest("tr.row").dataset.id);
+    if (el.value === MANUAL) { l.manual = true; l.master_code = null; if (!l.manual_name) l.manual_name = l.source_name; }
+    else { l.manual = false; l.master_code = el.value || null; }
+    touch(l, "name"); build(); apply(); later(check, 0);
+  });
+  $("#lineBody").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const tr = b.closest("tr.row"); if (!tr) return;
+    const l = line(tr.dataset.id);
+    if (b.dataset.act === "confirm") { l.confirmed = true; later(check, 0); }
+    else if (b.dataset.act === "delete") { req.lines = req.lines.filter((x) => x !== l); build(); apply(); later(check, 0); }
+    else if (b.dataset.pick) { l.manual = false; l.master_code = b.dataset.pick; touch(l, "name"); build(); apply(); later(check, 0); }
+  });
+  $("#addLine").addEventListener("click", () => {
+    req.lines.push({ line_id: "N" + nextId++, source_name: null, master_code: null, manual: false, manual_name: null, manual_unit_price: null, quantity: null, unit: null, confidence: 1, uncertain_fields: [], confirmed: false, note: null });
+    build(); apply(); later(check, 0);
+  });
+  const onHeader = (e) => {
+    const f = e.target.dataset.h; if (!f || !req) return;
+    req.header[f] = e.target.value === "" ? null : e.target.value;
+    if (req.header.uncertain_fields.includes(f) && !req.header.confirmed_fields.includes(f)) req.header.confirmed_fields.push(f);
+    later(check);
+  };
+  $("#headerForm").addEventListener("input", onHeader);
+  $("#h_remarks").addEventListener("input", onHeader);
+  $("#headerForm").addEventListener("click", (e) => {
+    const f = e.target.closest("[data-hconfirm]")?.dataset.hconfirm; if (!f) return;
+    if (!req.header.confirmed_fields.includes(f)) req.header.confirmed_fields.push(f);
+    later(check, 0);
+  });
+
+  const readFile = (file) => {
+    if (!file) return;
+    if (file.size > S.me.max_upload_mb * 1024 * 1024) { setErr(`ファイルが大きすぎます（${S.me.max_upload_mb}MBまで）。`); return; }
+    const form = new FormData(); form.append("file", file, file.name);
+    read(form, { name: file.name, blob: file });
+  };
+  const drop = $("#drop");
+  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => readFile(e.dataTransfer.files[0]));
+  $("#fileInput").addEventListener("change", (e) => { readFile(e.target.files[0]); e.target.value = ""; });
+  $("#pasteBtn").addEventListener("click", () => {
+    const t = $("#pasteText").value; if (!t.trim()) { setErr("文章を貼り付けてください。"); return; }
+    const form = new FormData(); form.append("text", t); read(form, { name: "貼り付けた文章", blob: null });
+  });
+  $("#samples").addEventListener("click", async (e) => {
+    const name = e.target.closest("[data-sample]")?.dataset.sample; if (!name) return;
+    try { const blob = await (await api("/api/samples/" + encodeURIComponent(name))).blob(); readFile(new File([blob], name, { type: blob.type })); }
+    catch (err) { setErr(err.message); }
+  });
+
+  return { open, finish: () => postJSON("/api/estimate/finish", req) };
+})();
+
+// ---------------------------------------------------------------- ② 請求書
+const Inv = (() => {
+  let month = null, fixes = {}, addresses = {}, batch = null;
+  const body = () => ({ month, fixes: Object.entries(fixes).map(([row_id, f]) => ({ row_id, ...f })), addresses });
+
+  function open(m) {
+    $("#invMonth").innerHTML = S.me.months_past.map((o) => `<option value="${o.value}">${o.label}</option>`).join("");
+    month = m || S.me.months_past[0].value;
+    if (![...$("#invMonth").options].some((o) => o.value === month)) $("#invMonth").insertAdjacentHTML("afterbegin", `<option value="${esc(month)}">${esc(jpMonth(month + "-01"))}</option>`);
+    $("#invMonth").value = month;
+    fixes = {}; addresses = {}; batch = null;
+    $("#invBody").innerHTML = ""; show($("#invBanner"), false); $("#invSummary").textContent = "";
+    setFinish(false, "請求書を作る", "");
+    check();
+  }
+
+  async function check() {
+    const seq = ++S.seq; busy(true);
+    try {
+      const r = await (await postJSON("/api/invoices/check", body())).json();
+      if (seq !== S.seq) return;
+      batch = r; keepFocus(render);
+    } catch (e) { setErr(e.message); }
+    finally { busy(false); }
+  }
+
+  function fixInput(l, k, label) {
+    const f = fixes[l.row_id] || {};
+    const v = f[k] !== undefined ? f[k] : (k === "quantity" ? l.quantity_raw : l.unit_price_raw) ?? "";
+    const bad = l.issues.some((i) => i.field === k);
+    return `<input class="field text-right ${bad ? "need" : ""}" style="width:96px" data-fix="${esc(l.row_id)}" data-k="${k}" data-key="i-${esc(l.row_id)}-${k}" aria-label="${label}" placeholder="${label}" inputmode="decimal" value="${esc(v)}">`;
+  }
+
+  function lineRow(l, withCustomer) {
+    const ex = !!(fixes[l.row_id] || {}).exclude;
+    return `<tr class="${l.issues.length ? "flag" : ""}">
+      <td class="text-sm whitespace-nowrap">${esc(l.date ? (l.date.includes("-") ? md(l.date) : l.date) : "")}<br><span class="text-[var(--sub)]">${esc(l.slip_no ?? "")}</span></td>
+      <td class="text-sm">${withCustomer ? `<span class="text-[var(--sub)]">取引先 ${esc(l.customer_code ?? "")}</span><br>` : ""}${esc(l.name ?? "")}</td>
+      <td class="text-sm"><div class="flex flex-wrap items-center gap-2">${fixInput(l, "quantity", "数量")}<span>${esc(l.unit ?? "")}</span>× ${fixInput(l, "unit_price", "単価")}</div></td>
+      <td><ul class="issues">${l.issues.map((i) => `<li>${esc(i.message)}</li>`).join("")}</ul></td>
+      <td><label class="text-sm flex items-center gap-1"><input type="checkbox" data-exclude="${esc(l.row_id)}" data-key="i-${esc(l.row_id)}-x" ${ex ? "checked" : ""}>外す</label></td>
+    </tr>`;
+  }
+
+  function render() {
+    const b = batch;
+    const billable = b.invoices.filter((i) => i.lines.some((l) => !l.excluded));
+    $("#invSummary").textContent = `${billable.length}社　合計 ${yen(b.grand_total)}`;
+    banner($("#invBanner"), b.review_count, "赤い枠はありません。");
+    $("#invBody").innerHTML = b.invoices.map((inv) => {
+      const flagged = inv.review_count > 0;
+      const bad = inv.lines.filter((l) => l.issues.length);
+      const addr = inv.issues.some((i) => i.code === "address_missing");
+      const sub = [];
+      if (addr) sub.push(`<div class="flex items-center gap-2 mt-1"><input class="field need max-w-[420px]" data-addr="${esc(inv.customer_code)}" data-key="i-a-${esc(inv.customer_code)}" placeholder="住所" aria-label="${esc(inv.customer_name)}の住所" value="${esc(addresses[inv.customer_code] ?? "")}"></div>`);
+      if (bad.length) sub.push(`<table class="tbl mt-2"><colgroup><col style="width:90px"><col style="width:28%"><col style="width:280px"><col><col style="width:80px"></colgroup><tbody>${bad.map((l) => lineRow(l, false)).join("")}</tbody></table>`);
+      const other = inv.issues.filter((i) => i.code !== "address_missing");
+      return `<tr class="${flagged ? "flag" : ""}">
+          <td class="font-semibold">${esc(inv.customer_name)}</td>
+          <td class="text-sm">${esc(inv.closing_label)}${inv.period_start ? `<br><span class="text-[var(--sub)]">${md(inv.period_start)}〜${md(inv.period_end)}</span>` : ""}</td>
+          <td class="num">${inv.lines.filter((l) => !l.excluded).length}</td>
+          <td class="num money">${yen(inv.total)}</td>
+          <td><ul class="issues">${[...inv.issues.map((i) => i.message), ...(bad.length ? [`直す行 ${bad.length}`] : [])].map((m) => `<li>${esc(m)}</li>`).join("")}</ul></td>
+        </tr>${sub.length ? `<tr class="sub"><td colspan="5">${sub.join("")}</td></tr>` : ""}`;
+    }).join("");
+    show($("#orphanBox"), b.orphans.length > 0);
+    $("#orphanBody").innerHTML = b.orphans.map((l) => lineRow(l, true)).join("");
+    setFinish(b.complete, `請求書を作る（${billable.length}社）`, b.complete ? "" : `赤い枠をすべて直すと押せます（あと ${b.review_count} か所）。`);
+  }
+
+  const onInput = (e) => {
+    const el = e.target;
+    if (el.dataset.fix) { (fixes[el.dataset.fix] ||= {})[el.dataset.k] = el.value; later(check); }
+    else if (el.dataset.addr) { addresses[el.dataset.addr] = el.value; later(check); }
+  };
+  const onChange = (e) => {
+    const el = e.target;
+    if (el.dataset.exclude) { (fixes[el.dataset.exclude] ||= {}).exclude = el.checked; later(check, 0); }
+  };
+  for (const id of ["#invBody", "#orphanBody"]) { $(id).addEventListener("input", onInput); $(id).addEventListener("change", onChange); }
+  $("#invMonth").addEventListener("change", (e) => { if (e.target.value) { month = e.target.value; fixes = {}; addresses = {}; check(); } });
+
+  return { open, finish: () => postJSON("/api/invoices/finish", body()) };
+})();
+
+// ---------------------------------------------------------------- ③ 案内
+const Nt = (() => {
+  let start = null, end = null, letters = null, exclude = new Set(), dates = {}, addresses = {}, batch = null;
+  const body = () => ({ start_month: start, end_month: end, letters: letters || {}, exclude: [...exclude], dates, addresses });
+
+  function open(s, e) {
+    // 時期の初期値はサーバーが決める（頼みごとの言葉から、または「来月から3か月」）
+    letters = null; exclude = new Set(); dates = {}; addresses = {}; batch = null;
+    $("#ntBody").innerHTML = ""; $("#ntLetters").innerHTML = ""; show($("#ntBanner"), false); $("#ntSummary").textContent = "";
+    setFinish(false, "案内を作る", "");
+    const opts = S.me.months_future.map((o) => `<option value="${o.value}">${o.label}</option>`).join("");
+    $("#ntStart").innerHTML = opts; $("#ntEnd").innerHTML = opts;
+    start = s || S.me.notice_default.start_month; end = e || S.me.notice_default.end_month;
+    for (const [sel, v] of [["#ntStart", start], ["#ntEnd", end]]) {
+      if (![...$(sel).options].some((o) => o.value === v)) $(sel).insertAdjacentHTML("afterbegin", `<option value="${esc(v)}">${esc(jpMonth(v + "-01"))}</option>`);
+      $(sel).value = v;
+    }
+    check();
+  }
+
+  async function check() {
+    const seq = ++S.seq; busy(true);
+    try {
+      const r = await (await postJSON("/api/notices/check", body())).json();
+      if (seq !== S.seq) return;
+      batch = r;
+      if (letters === null) letters = Object.fromEntries(r.letters.map((l) => [l.category, l.body || ""]));
+      keepFocus(render);
+    } catch (e) { setErr(e.message); }
+    finally { busy(false); }
+  }
+
+  function render() {
+    const b = batch;
+    const active = b.targets.filter((t) => !t.excluded);
+    $("#ntSummary").textContent = `${active.length}通`;
+    banner($("#ntBanner"), b.review_count, "赤い枠はありません。");
+    const notes = b.notes || [];
+    $("#ntNotes").innerHTML = notes.map((n) => `<li>${esc(n)}</li>`).join(""); show($("#ntNotes"), notes.length > 0);
+    $("#ntLetters").innerHTML = b.letters.map((l) => `<div class="border border-[var(--line)] rounded-lg p-3">
+        <div class="flex justify-between gap-2"><label class="font-semibold" for="lt-${esc(l.category)}">${esc(l.title)}</label><span class="text-sm text-[var(--sub)] whitespace-nowrap">${l.count}通</span></div>
+        <textarea id="lt-${esc(l.category)}" class="field mt-2 ${l.issues.length ? "need" : ""}" rows="7" data-letter="${esc(l.category)}" data-key="n-l-${esc(l.category)}">${esc((letters || {})[l.category] ?? l.body ?? "")}</textarea>
+        <ul class="issues">${l.issues.map((i) => `<li>${esc(i.message)}</li>`).join("")}</ul></div>`).join("");
+    $("#ntBody").innerHTML = b.targets.map((t) => {
+      const addr = t.issues.some((i) => i.code === "address_missing");
+      return `<tr class="${t.issues.length ? "flag" : ""}${t.excluded ? " opacity-50" : ""}">
+        <td class="font-semibold">${esc(t.customer_name ?? t.customer_code)}${t.customer_name ? ` <span class="font-normal">${esc(t.honorific)}</span>` : ""}</td>
+        <td class="text-sm">${esc(t.category)}<br><span class="text-[var(--sub)]">${esc(t.item_name ?? "")}</span></td>
+        <td class="text-sm">${jpMonth(t.due_date)}</td>
+        <td><ul class="issues">${t.issues.map((i) => `<li>${esc(i.message)}</li>`).join("")}</ul>${addr ? `<input class="field need mt-1" data-addr="${esc(t.customer_code)}" data-key="n-a-${esc(t.record_id)}" placeholder="住所" aria-label="住所" value="${esc(addresses[t.customer_code] ?? "")}">` : ""}</td>
+        <td><label class="text-sm flex items-center gap-1"><input type="checkbox" data-exclude="${esc(t.record_id)}" data-key="n-x-${esc(t.record_id)}" ${t.excluded ? "checked" : ""}>外す</label></td>
+      </tr>`;
+    }).join("");
+    show($("#ntProbBox"), b.problems.length > 0);
+    $("#ntProbBody").innerHTML = b.problems.map((t) => {
+      const needDate = t.issues.some((i) => i.code === "date_missing");
+      return `<tr class="${t.issues.length ? "flag" : ""}${t.excluded ? " opacity-50" : ""}">
+        <td class="font-semibold">${esc(t.customer_name ?? t.customer_code)}</td>
+        <td class="text-sm">${esc(t.category)}<br><span class="text-[var(--sub)]">${esc(t.item_name ?? "")}</span></td>
+        <td><ul class="issues">${t.issues.map((i) => `<li>${esc(i.message)}${i.code === "date_missing" && t.base_label ? `（${esc(t.base_label)}）` : ""}</li>`).join("")}</ul>${needDate ? `<input class="field need mt-1" style="width:180px" data-date="${esc(t.record_id)}" data-key="n-d-${esc(t.record_id)}" aria-label="基準の日" placeholder="例 2017/1/20" value="${esc(dates[t.record_id] ?? "")}">` : ""}</td>
+        <td><label class="text-sm flex items-center gap-1"><input type="checkbox" data-exclude="${esc(t.record_id)}" data-key="n-px-${esc(t.record_id)}" ${t.excluded ? "checked" : ""}>外す</label></td>
+      </tr>`;
+    }).join("");
+    setFinish(b.complete, `案内を作る（${active.length}通）`, b.complete ? "" : `赤い枠をすべて直すと押せます（あと ${b.review_count} か所）。`);
+  }
+
+  const onInput = (e) => {
+    const el = e.target;
+    if (el.dataset.letter) { letters[el.dataset.letter] = el.value; later(check, 500); }
+    else if (el.dataset.addr) { addresses[el.dataset.addr] = el.value; later(check); }
+    else if (el.dataset.date) { dates[el.dataset.date] = el.value; later(check, 600); }
+  };
+  const onChange = (e) => {
+    const el = e.target;
+    if (el.dataset.exclude) { el.checked ? exclude.add(el.dataset.exclude) : exclude.delete(el.dataset.exclude); later(check, 0); }
+  };
+  for (const id of ["#ntLetters", "#ntBody", "#ntProbBody"]) { $(id).addEventListener("input", onInput); $(id).addEventListener("change", onChange); }
+  $("#ntExcludeAll").addEventListener("click", () => { batch.problems.forEach((t) => exclude.add(t.record_id)); later(check, 0); });
+  const onPeriod = () => { if ($("#ntStart").value && $("#ntEnd").value) { start = $("#ntStart").value; end = $("#ntEnd").value; later(check, 0); } };
+  $("#ntStart").addEventListener("change", onPeriod); $("#ntEnd").addEventListener("change", onPeriod);
+
+  return { open, finish: () => postJSON("/api/notices/finish", body()) };
+})();
+
+init();
+</script>
+</body>
+</html>
