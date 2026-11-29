@@ -187,11 +187,18 @@ for (const vp of [{ name: '1280x800', width: 1280, height: 800 }, { name: '1024x
   await noHScroll(page, `${vp.name} admin`);
   await page.click('#admPwOk');
   check(await page.locator('#admPw').isHidden(), `${vp.name}: 「控えました」で仮のパスワードが消える`);
+  // ここまでに画面のエラーが無いこと（この後はわざと 400 を起こすので、先に確かめる）
+  check(errors.length === 0, `${vp.name}: 画面のエラーなし ${errors.join(' / ')}`);
+  errors.length = 0;
   await page.click('#pwLink'); await page.waitForSelector('#p-password:not([hidden])');
   await page.fill('#pwCur', 'setsubi-jimu'); await page.fill('#pwNew', 'abc'); await page.fill('#pwNew2', 'abc'); await page.click('#p-password button[type=submit]');
   await page.waitForSelector('#jobErr:not([hidden])');
   check((await page.locator('#jobErr').innerText()).includes('8文字'), `${vp.name}: 短いパスワードは断られる`);
   await shot(page, dir, '12b_password');
+  // 短いパスワードを断ったときの 400 だけは、わざと起こしたもの
+  const expected400 = errors.filter((e) => /status of 400/.test(e)).length;
+  check(expected400 <= 1, `${vp.name}: 400 はパスワードを断った1回だけ（${expected400}）`);
+  errors.splice(0, errors.length, ...errors.filter((e) => !/status of 400/.test(e)));
 
   check(errors.length === 0, `${vp.name}: 画面のエラーなし ${errors.join(' / ')}`);
   await ctx.close();
