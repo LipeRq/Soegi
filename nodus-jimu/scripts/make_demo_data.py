@@ -13,6 +13,7 @@ import hashlib
 import json
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 from openpyxl import Workbook
@@ -21,7 +22,7 @@ from openpyxl.worksheet.page import PageMargins
 
 BASE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE))
-from app.tenants import hash_password  # noqa: E402
+from app.core.knowledge import KnowledgeBase  # noqa: E402
 
 OUT = BASE / "data" / "companies"
 ASSETS = BASE / "scripts" / "assets"  # 見本の注文（メール・FAX・PDF）と、その見本の読み取り結果
@@ -257,7 +258,7 @@ def setsubi() -> None:
         "registration_no": "T0000000000001（見本）",
         "bank": "見本銀行 本店 普通 0000001 カ）サンプルセツビコウギョウ",
         "own_names": ["株式会社サンプル設備工業"],
-        "password_hash": hash_password("setsubi-demo"),
+        "ai": {"provider": "anthropic", "monthly_cap_yen": "20000", "mask_personal_info": True},
     }
     (d / "company.json").write_text(json.dumps(company, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     shutil.copy(ASSETS / "price_master_setsubi.csv", d / "price_master.csv")
@@ -342,6 +343,19 @@ def setsubi() -> None:
     ], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     make_estimate_template(d, company)
     make_invoice_template(d, company)
+    write_skills(d, [
+        ("estimate", {"type": "estimate", "name": "見積書を作る", "note": "注文のメール・FAX・PDFから", "roles": ["admin", "staff"], "order": 10,
+                      "settings": {"master": "price_master.csv", "template": "templates/estimate.xlsx", "template_map": "templates/estimate.map.json", "samples": "samples"}}),
+        ("invoices", {"type": "invoice_batch", "name": "請求書をまとめて作る", "note": "取引先ぜんぶの1か月分", "roles": ["admin"], "order": 20,
+                      "settings": {"customers": "customers.csv", "deliveries": "deliveries.csv", "master": "price_master.csv",
+                                   "template": "templates/invoice.xlsx", "template_map": "templates/invoice.map.json"}}),
+        ("notices", {"type": "notice_batch", "name": "案内をまとめて出す", "note": "点検・交換の時期のお客さんへ", "roles": ["admin", "staff"], "order": 30,
+                     "settings": {"records": "installs.csv", "customers": "customers.csv", "rules": "notice_rules.csv"}}),
+        ("qa", {"type": "knowledge_qa", "name": "社内のことを聞く", "note": "決まり・手順・保証", "roles": ["admin", "staff"], "order": 5,
+                "settings": {"mask_personal_info": True}}),
+    ])
+    import_knowledge(d, make_knowledge_sources(Path(tempfile.mkdtemp()) / "knowledge"))
+    write_eval(d)
 
 
 # ---------------------------------------------------------------------------
@@ -359,7 +373,7 @@ def unyu() -> None:
         "registration_no": "T0000000000002（見本）",
         "bank": "見本銀行 東根支店 普通 0000002 ミホンウンユ（カ",
         "own_names": ["見本運輸株式会社"],
-        "password_hash": hash_password("unyu-demo"),
+        "ai": {"provider": "anthropic", "monthly_cap_yen": "10000", "mask_personal_info": True},
     }
     (d / "company.json").write_text(json.dumps(company, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     write_csv(d / "price_master.csv", ["code", "name", "spec", "unit", "unit_price", "category", "aliases"], [
@@ -395,13 +409,184 @@ def unyu() -> None:
         ["A002", "S02", "年間契約", "部品の定期便", "2026-01-10", "", "天童市〜郡山市"],
         ["A003", "S03", "保管契約", "木材 20パレット", "2025-06-01", "2026-06-20", "東根倉庫"],
     ])
-    (d / "samples").mkdir()
-    (d / "samples" / "index.json").write_text("[]\n", encoding="utf-8")
     make_estimate_template(d, company)
     make_invoice_template(d, company)
+    write_skills(d, [
+        ("invoices", {"type": "invoice_batch", "name": "請求書をまとめて作る", "note": "荷主ぜんぶの1か月分", "roles": ["admin"], "order": 20,
+                      "settings": {"customers": "customers.csv", "deliveries": "deliveries.csv", "master": "price_master.csv",
+                                   "template": "templates/invoice.xlsx", "template_map": "templates/invoice.map.json"}}),
+        ("notices", {"type": "notice_batch", "name": "契約更新の案内を出す", "note": "更新の時期の荷主へ", "roles": ["admin"], "order": 30,
+                     "settings": {"records": "installs.csv", "customers": "customers.csv", "rules": "notice_rules.csv"}}),
+    ])
+
+
+# ---------------------------------------------------------------------------
+# スキル・社員・資料
+# ---------------------------------------------------------------------------
+def write_skills(d: Path, skills: list[tuple[str, dict]]) -> None:
+    import yaml
+
+    (d / "skills").mkdir(exist_ok=True)
+    for sid, body in skills:
+        (d / "skills" / f"{sid}.yaml").write_text(yaml.safe_dump(body, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def make_knowledge_sources(out: Path) -> list[Path]:
+    """見本の会社の資料（架空）を、Word・PDF・Excel・Markdown・テキストで作る。"""
+    from docx import Document
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.pdfgen import canvas
+
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    files = []
+
+    doc = Document()
+    doc.add_heading("就業規則（抜粋）", level=1)
+    for heading, body in [
+        ("有給休暇", ["入社して6か月たつと、10日の有給休暇がつきます。その後は1年ごとに日数が増えます。",
+                     "有給休暇を取るときは、3日前までに「休暇届」を事務に出してください。急な体調不良のときは、当日の朝に現場責任者へ電話してください。"]),
+        ("始業・遅刻", ["始業は8時です。遅れそうなときは、7時45分までに現場責任者へ電話してください。",
+                       "電車やバスの遅れは、遅延証明書を事務に出してください。"]),
+        ("休憩", ["休憩は12時から13時までです。現場では、交代で休憩を取ってください。"]),
+        ("通勤手当", ["片道2km以上の通勤に、通勤手当を出します。上限は月2万円です。", "住所や通勤の方法が変わったら、事務に届け出てください。"]),
+    ]:
+        doc.add_heading(heading, level=2)
+        for line in body:
+            doc.add_paragraph(line)
+    p = out / "就業規則（抜粋）.docx"
+    doc.save(p)
+    files.append(p)
+
+    pdfmetrics.registerFont(TTFont("IPAGothic", "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf"))
+    p = out / "見積の決まり.pdf"
+    c = canvas.Canvas(str(p), pagesize=A4)
+    c.setFont("IPAGothic", 15)
+    c.drawString(60, 790, "見積の決まり")
+    c.setFont("IPAGothic", 10.5)
+    y = 760
+    for line in [
+        "1. 見積書の有効期限は、発行日から30日です。",
+        "2. 値引きは、営業担当の判断で見積金額の5%までとします。",
+        "   5%を超える値引きは、社長の承認を取ってから出してください。",
+        "3. 運搬費は、県内の4t車1日を38,000円で見積もります。県外は事務に確認してください。",
+        "4. 金額の1円未満は切り捨てます。消費税は見積書1枚ごとに計算します。",
+        "5. 現場単価（お客さんごとに決めた単価）がある品は、その単価を使います。",
+        "6. 見積書を出したら、控えを共有フォルダの「見積控」に入れてください。",
+    ]:
+        c.drawString(60, y, line)
+        y -= 22
+    c.save()
+    files.append(p)
+
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "保証と点検"
+    ws.append(["品目", "保証期間", "点検の目安", "備考"])
+    for row in [
+        ["ガス給湯器", "2年", "1年ごと", "10年をこえたら交換をすすめる"],
+        ["石油給湯器", "2年", "1年ごと", "冬の前に点検をすすめる"],
+        ["エコキュート", "3年", "1年ごと", "タンクの水抜きは半年ごと"],
+        ["ルームエアコン", "1年", "2年ごと", "フィルター掃除はお客さんが月1回"],
+        ["合併処理浄化槽", "1年", "法定点検 年3回以上", "清掃は年1回以上"],
+        ["台所換気扇", "1年", "1年ごと", "10年をこえたら交換をすすめる"],
+    ]:
+        ws.append(row)
+    p = out / "製品の保証と点検.xlsx"
+    wb.save(p)
+    files.append(p)
+
+    p = out / "安全作業の手順.md"
+    p.write_text("""# 安全作業の手順
+
+## 脚立
+脚立の天板には乗らない。高さ2m以上の作業は2人で行い、1人が脚立を押さえる。
+
+## 高所作業
+高さ2m以上で足場の無い所では、必ず安全帯（フルハーネス）を使う。
+
+## 溶接・火を使う作業
+消火器を作業場所から3m以内に置く。作業のあと30分は、火の気が無いか見回る。
+
+## けがをしたとき
+すぐに現場責任者へ連絡し、必要なら病院へ行く。労災の書類は事務が用意するので、その日のうちに事務へ知らせる。
+""", encoding="utf-8")
+    files.append(p)
+
+    p = out / "よくある質問.txt"
+    p.write_text("""作業着の支給
+作業着は、年に2着支給します。サイズが合わないときは事務に言ってください。
+
+社用車のガソリン
+社用車のガソリンは、会社のガソリンカードで入れてください。レシートは月末に事務へ出してください。
+
+請求書の締め日
+取引先ごとに締め日が違います。多くは末締めで、20日締めや25日締めの取引先もあります。締め日は取引先の一覧で確かめてください。
+
+駐車場
+本社の駐車場は、北側の白線の区画を使ってください。来客用の区画には止めないでください。
+""", encoding="utf-8")
+    files.append(p)
+    return files
+
+
+def import_knowledge(d: Path, files: list[Path]) -> None:
+    kb = KnowledgeBase(d / "knowledge")
+    for f in files:
+        kb.import_file(f)
+    shutil.rmtree(files[0].parent, ignore_errors=True)
+
+
+def write_eval(d: Path) -> None:
+    """社内の質問の試験（想定質問と、答えの根拠になるべき資料・言葉）。"""
+    import yaml
+
+    items = [
+        ("有給休暇は入社してどれくらいでもらえますか", "就業規則（抜粋）", "6か月"),
+        ("有給を取るときは何日前までに出せばいいですか", "就業規則（抜粋）", "3日前"),
+        ("有給休暇の届けはどこに出しますか", "就業規則（抜粋）", "事務"),
+        ("体調が悪くて休むときはどうすればいいですか", "就業規則（抜粋）", "現場責任者へ電話"),
+        ("始業は何時ですか", "就業規則（抜粋）", "8時"),
+        ("遅刻しそうなときの連絡は何時までですか", "就業規則（抜粋）", "7時45分"),
+        ("電車が遅れたときは何を出しますか", "就業規則（抜粋）", "遅延証明書"),
+        ("お昼休みは何時からですか", "就業規則（抜粋）", "12時"),
+        ("通勤手当の上限はいくらですか", "就業規則（抜粋）", "2万円"),
+        ("引っ越したら何をすればいいですか", "就業規則（抜粋）", "届け出"),
+        ("見積書の有効期限は何日ですか", "見積の決まり", "30日"),
+        ("値引きは何パーセントまでできますか", "見積の決まり", "5%"),
+        ("大きな値引きをするには誰の承認がいりますか", "見積の決まり", "社長"),
+        ("県内の4t車の運搬費はいくらで見積もりますか", "見積の決まり", "38,000円"),
+        ("見積の1円未満の端数はどうしますか", "見積の決まり", "切り捨て"),
+        ("見積書の控えはどこに入れますか", "見積の決まり", "見積控"),
+        ("ガス給湯器の保証期間は", "製品の保証と点検", "ガス給湯器"),
+        ("エコキュートのタンクの水抜きはどれくらいごとですか", "製品の保証と点検", "半年"),
+        ("浄化槽の法定点検は年に何回ですか", "製品の保証と点検", "年3回"),
+        ("エアコンのフィルター掃除は誰がしますか", "製品の保証と点検", "お客さん"),
+        ("脚立の天板に乗ってもいいですか", "安全作業の手順", "天板"),
+        ("高い所の作業で安全帯は何メートルから必要ですか", "安全作業の手順", "安全帯"),
+        ("溶接のとき消火器はどこに置きますか", "安全作業の手順", "3m"),
+        ("けがをしたらまず誰に連絡しますか", "安全作業の手順", "現場責任者"),
+        ("労災の書類は誰が用意しますか", "安全作業の手順", "事務"),
+        ("作業着は年に何着もらえますか", "よくある質問", "2着"),
+        ("社用車のガソリンはどうやって入れますか", "よくある質問", "ガソリンカード"),
+        ("本社の駐車場はどこに止めればいいですか", "よくある質問", "北側"),
+        ("賞与は年に何回出ますか", None, None),
+        ("会社の創業は何年ですか", None, None),
+    ]
+    (d / "eval").mkdir(exist_ok=True)
+    (d / "eval" / "qa.yaml").write_text(
+        yaml.safe_dump([{"q": q, "doc": doc, "expect": exp} for q, doc, exp in items], allow_unicode=True, sort_keys=False), encoding="utf-8")
 
 
 if __name__ == "__main__":
+    from seed_demo_users import seed
+
     setsubi()
     unyu()
+    seed(OUT)
     print("wrote", ", ".join(p.name for p in OUT.iterdir()))

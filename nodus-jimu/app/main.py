@@ -1,11 +1,14 @@
-"""入口。ログイン・画面・3つの仕事の窓口。
+"""入口。ログイン・画面・スキル・管理者のページの窓口。
 
     uvicorn app.main:app --port 8000
 
-会社ごとにログインし、その会社のフォルダ（data/companies/<会社コード>/）の中だけを使う。
+- 社員は「会社コード＋ログインID＋パスワード」でログインし、その会社のフォルダの中だけを使う。
+- 使えるスキルは、会社の skills/*.yaml の roles（admin・staff）で決まる。
+- AIを使う操作は、会社ごとの月の上限を確かめてから呼び、使った量と記録を残す。
 """
 from __future__ import annotations
 
+import json
 import logging
 import time
 from collections import defaultdict, deque
@@ -18,48 +21,39 @@ from urllib.parse import quote
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from starlette.middleware.sessions import SessionMiddleware
 
-from .config import load_settings
+from .config import Settings, load_settings, parse_yen
 from .core.excel import ExportError
+from .core.knowledge import KnowledgeBase
+from .core.llm import ClaudeLLM, GeminiLLM
+from .core.metering import MeteredLLM, PriceTable, cap_status, month_of
 from .core.money import MasterError, PriceMaster
 from .core.periods import default_window, month_from_phrase, shift_month, window_from_phrase
-from .core.reader import ExtractionError, get_reader, load_input, mock_reason
-from .jobs import estimate, invoices, notices
+from .core.reader import ExtractionError, LiveReader, MockReader, load_input
+from .core.store import ROLES, Store, StoreError, User
+from .jobs import estimate, invoices, notices, qa
 from .jobs.invoices import LedgerError
 from .schemas import EstimateRequest, InvoiceRequest, NoticeRequest
+from .skills import JOB_TO_TYPE, Skill, SkillError, load_skills, skill_for
 from .tenants import Tenant, TenantError, TenantStore
 
-log = logging.getLogger("jimu")
+log = logging.getLogger("bantou")
 logging.basicConfig(level=logging.INFO)
 
 STATIC = Path(__file__).resolve().parent / "static"
-settings = load_settings()
-store = TenantStore(settings.companies_dir)
+settings: Settings = load_settings()
+tenants = TenantStore(settings.companies_dir)
+prices = PriceTable(settings.prices_path)
 if settings.secret_key_is_random:
     log.warning("SECRET_KEY が未設定です。起動のたびにログインし直しになります（.env で設定してください）")
 if not settings.cookie_secure:
     log.warning("COOKIE_SECURE=false です。インターネットに公開するときは https にして true にしてください")
 
-
-def today() -> date:
-    """「今月」などは会社の時間（既定は日本時間）で決める。"""
-    return datetime.now(settings.timezone).date()
-
-
-def now() -> datetime:
-    return datetime.now(settings.timezone)
-
-app = FastAPI(title="事務まかせ", docs_url=None, redoc_url=None, openapi_url=None)
-app.add_middleware(
-    SessionMiddleware,
-    secret_key=settings.secret_key,
-    session_cookie="jimu_session",
-    max_age=8 * 60 * 60,
-    same_site="lax",
-    https_only=settings.cookie_secure,
-)
+app = FastAPI(title=settings.product_name, docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, session_cookie="bantou_session",
+                   max_age=8 * 60 * 60, same_site="lax", https_only=settings.cookie_secure)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
@@ -77,111 +71,190 @@ async def guard(request: Request, call_next):
     return resp
 
 
+def now() -> datetime:
+    """「今月」などは会社の時間（既定は日本時間）で決める。"""
+    return datetime.now(settings.timezone).replace(tzinfo=None)
+
+
+def today() -> date:
+    return now().date()
+
+
 # ---------------------------------------------------------------------------
 # ログイン
 # ---------------------------------------------------------------------------
-_attempts: dict[str, deque] = defaultdict(deque)
-LOGIN_LIMIT, LOGIN_WINDOW = 10, 300
+_fails: dict[str, deque] = defaultdict(deque)
+FAIL_LIMIT, FAIL_WINDOW = 10, 300
+
+
+def _too_many(key: str, t0: float) -> bool:
+    q = _fails[key]
+    while q and t0 - q[0] > FAIL_WINDOW:
+        q.popleft()
+    return len(q) >= FAIL_LIMIT
 
 
 class LoginBody(BaseModel):
-    company: str
-    password: str
+    company: str = Field(..., max_length=40)
+    login_id: str = Field(..., max_length=40)
+    password: str = Field(..., max_length=200)
 
 
 @app.post("/api/login")
 def login(body: LoginBody, request: Request) -> dict:
-    # 回数は接続元ごとに数える（プロキシの後ろに置くときは、プロキシ側でも回数を制限する）
-    ip = request.client.host if request.client else "?"
+    # 失敗の回数は、接続元ごとと、アカウントごとに数える（プロキシの後ろに置くときは、プロキシ側でも制限する）
     t0 = time.monotonic()
-    for key in [k for k, v in _attempts.items() if not v or t0 - v[-1] > LOGIN_WINDOW]:
-        del _attempts[key]
-    q = _attempts[ip]
-    while q and t0 - q[0] > LOGIN_WINDOW:
-        q.popleft()
-    if len(q) >= LOGIN_LIMIT:
+    for key in [k for k, v in _fails.items() if not v or t0 - v[-1] > FAIL_WINDOW]:
+        del _fails[key]
+    ip = request.client.host if request.client else "?"
+    account = f"{body.company.strip().lower()}/{body.login_id.strip().lower()}"
+    if _too_many(ip, t0) or _too_many(account, t0):
         raise HTTPException(429, "続けて間違えたため、5分ほど待ってからお試しください。")
-    q.append(t0)
-    tenant = store.authenticate(body.company, body.password)
-    if tenant is None:
-        raise HTTPException(401, "会社コードかパスワードが違います。")
+    tenant = tenants.get(body.company)
+    user = tenant.store.authenticate(body.login_id, body.password) if tenant else None
+    if tenant is None or user is None:
+        _fails[ip].append(t0)
+        _fails[account].append(t0)
+        if tenant is not None:
+            tenant.store.log("login_failed", None, detail={"login_id": body.login_id.strip().lower()}, now=now())
+        raise HTTPException(401, "会社コード・ログインID・パスワードのどれかが違います。")
     request.session.clear()
-    request.session["company"] = tenant.id
-    q.clear()
+    request.session.update({"company": tenant.id, "uid": user.id})
+    tenant.store.log("login", user, now=now())
     return {"ok": True}
 
 
 @app.post("/api/logout")
 def logout(request: Request) -> dict:
+    t = tenants.get(request.session.get("company"))
+    if t:
+        t.store.log("logout", t.store.get_user(request.session.get("uid")), now=now())
     request.session.clear()
     return {"ok": True}
 
 
-def current(request: Request) -> Tenant:
-    t = store.get(request.session.get("company"))
-    if t is None:
+class Ctx:
+    def __init__(self, tenant: Tenant, user: User):
+        self.tenant, self.user = tenant, user
+        self.store: Store = tenant.store
+
+    def skills(self) -> list[Skill]:
+        try:
+            return load_skills(self.tenant)
+        except SkillError as e:
+            raise HTTPException(500, f"スキルの設定が正しくありません：{e}") from e
+
+    def skill(self, skill_id: str, stype: str) -> Skill:
+        s = skill_for(self.skills(), self.user.role, skill_id=skill_id, stype=stype)
+        if s is None:
+            raise HTTPException(404, "このスキルは使えません。")
+        return s
+
+    def log(self, action: str, skill: Optional[Skill] = None, **detail) -> None:
+        self.store.log(action, self.user, skill.id if skill else None, detail, now=now())
+
+
+def current(request: Request) -> Ctx:
+    t = tenants.get(request.session.get("company"))
+    user = t.store.get_user(request.session.get("uid")) if t else None
+    if t is None or user is None or not user.active:
+        request.session.clear()
         raise HTTPException(401, "ログインしてください。")
-    return t
+    return Ctx(t, user)
+
+
+def admin(ctx: Ctx = Depends(current)) -> Ctx:
+    if not ctx.user.is_admin:
+        raise HTTPException(403, "管理者だけが使えます。")
+    return ctx
+
+
+# ---------------------------------------------------------------------------
+# AI（会社ごとの設定・月の上限・見本モード）
+# ---------------------------------------------------------------------------
+def provider_of(t: Tenant) -> str:
+    return (t.ai.get("provider") or settings.default_provider).lower()
+
+
+def mock_reason(t: Tenant) -> Optional[str]:
+    if settings.mock_mode:
+        return "設定で見本モードになっています。"
+    p = provider_of(t)
+    if p == "anthropic":
+        return None if settings.anthropic_api_key else "鍵が無いため見本モードです。"
+    if p == "gemini":
+        return None if (settings.google_cloud_project or settings.gemini_api_key) else "鍵が無いため見本モードです。"
+    return f"AIの指定 {p} が分からないため見本モードです。"
+
+
+def cap_of(t: Tenant) -> Optional[Decimal]:
+    raw = t.ai.get("monthly_cap_yen")
+    return parse_yen(raw) if raw is not None else settings.default_monthly_cap_yen
+
+
+def reader_of(ctx: Ctx, skill: Optional[Skill]):
+    t = ctx.tenant
+    own = tuple(t.info.get("own_names", []))
+    if mock_reason(t) is not None:
+        samples = skill.file(t, "samples") if skill and skill.settings.get("samples") else t.path("samples")
+        return MockReader(samples, own)
+    p = provider_of(t)
+    if p == "anthropic":
+        base = ClaudeLLM(settings.anthropic_api_key, t.ai.get("model") or settings.anthropic_model, settings.anthropic_effort, settings.anthropic_fallbacks)
+    else:
+        base = GeminiLLM(t.ai.get("model") or settings.gemini_model, api_key=settings.gemini_api_key,
+                         project=settings.google_cloud_project, location=settings.google_cloud_location)
+    return LiveReader(MeteredLLM(base, ctx.store, prices, cap_of(t), ctx.user, skill.id if skill else None, now()))
 
 
 def tax_rate(t: Tenant) -> Decimal:
     return t.tax_rate if t.tax_rate is not None else settings.default_tax_rate
 
 
-def master_of(t: Tenant) -> PriceMaster:
-    try:
-        return PriceMaster.from_csv(t.path("price_master.csv"))
-    except (OSError, MasterError) as e:
-        raise HTTPException(500, f"単価表を読めません: {e}") from e
-
-
-def reader_of(t: Tenant):
-    return get_reader(settings, t.path("samples"), tuple(t.info.get("own_names", [])))
-
-
+# ---------------------------------------------------------------------------
+# 画面と「自分」の情報
+# ---------------------------------------------------------------------------
 @app.get("/", include_in_schema=False)
 def index(request: Request) -> FileResponse:
-    page = "index.html" if store.get(request.session.get("company")) else "login.html"
+    t = tenants.get(request.session.get("company"))
+    u = t.store.get_user(request.session.get("uid")) if t else None
+    page = "index.html" if u and u.active else "login.html"
     return FileResponse(STATIC / page, headers={"Cache-Control": "no-store"})
 
 
-@app.get("/api/me")
-def me(t: Tenant = Depends(current)) -> dict:
-    samples = []
-    idx = t.path("samples", "index.json")
-    if idx.is_file():
-        import json
+@app.get("/api/product")
+def product() -> dict:
+    return {"name": settings.product_name}
 
-        samples = [s for s in json.loads(idx.read_text(encoding="utf-8")) if t.path("samples", s["file"]).is_file()]
+
+def _month_choices(d: date) -> dict:
+    def label(y: int, m: int) -> dict:
+        return {"value": f"{y:04d}-{m:02d}", "label": f"{y}年{m}月"}
+    start, end = default_window(d)
     return {
-        "company": t.name,
-        "mock": mock_reason(settings) is not None,
-        "tax_rate": str(tax_rate(t)),
-        "confidence_threshold": settings.confidence_threshold,
-        "max_upload_mb": round(settings.max_upload_bytes / 1024 / 1024),
-        "samples": samples,
-        "master": [{"code": i.code, "name": i.name, "spec": i.spec, "unit": i.unit, "unit_price": str(i.unit_price), "category": i.category}
-                   for i in master_of(t).items],
-        "today": today().isoformat(),
-        **_month_choices(today()),
+        "months_past": [label(*shift_month(d.year, d.month, -i)) for i in range(12)],
+        "months_future": [label(*shift_month(d.year, d.month, i)) for i in range(24)],
+        "notice_default": {"start_month": start.isoformat()[:7], "end_month": end.isoformat()[:7]},
     }
 
 
-def _month_choices(today: date) -> dict:
-    """画面の月の選択肢（請求は過去12か月、案内は今月から24か月）と、案内の時期の初期値。"""
-    def label(y: int, m: int) -> dict:
-        return {"value": f"{y:04d}-{m:02d}", "label": f"{y}年{m}月"}
-    past = [label(*shift_month(today.year, today.month, -i)) for i in range(12)]
-    future = [label(*shift_month(today.year, today.month, i)) for i in range(24)]
-    start, end = default_window(today)
-    return {"months_past": past, "months_future": future, "notice_default": {"start_month": start.isoformat()[:7], "end_month": end.isoformat()[:7]}}
-
-
-@app.get("/api/samples/{name}", include_in_schema=False)
-def sample(name: str, t: Tenant = Depends(current)) -> FileResponse:
-    if name not in {s["file"] for s in me(t)["samples"]}:
-        raise HTTPException(404, "見本が見つかりません。")
-    return FileResponse(t.path("samples", name), filename=name)
+@app.get("/api/me")
+def me(ctx: Ctx = Depends(current)) -> dict:
+    t = ctx.tenant
+    out = {
+        "product": settings.product_name,
+        "company": t.name,
+        "user": ctx.user.public(),
+        "mock": mock_reason(t) is not None,
+        "skills": [s.public() for s in ctx.skills() if s.allows(ctx.user.role)],
+        "confidence_threshold": settings.confidence_threshold,
+        "max_upload_mb": round(settings.max_upload_bytes / 1024 / 1024),
+        "today": today().isoformat(),
+        **_month_choices(today()),
+    }
+    if ctx.user.is_admin:
+        out["usage"] = cap_status(ctx.store, cap_of(t), now())
+    return out
 
 
 async def _read_upload(file: Optional[UploadFile]) -> tuple[str, Optional[bytes]]:
@@ -191,74 +264,6 @@ async def _read_upload(file: Optional[UploadFile]) -> tuple[str, Optional[bytes]
     if len(data) > settings.max_upload_bytes:
         raise HTTPException(400, f"ファイルが大きすぎます（{round(settings.max_upload_bytes / 1024 / 1024)}MBまで）。")
     return Path(file.filename or "").name, data
-
-
-# ---------------------------------------------------------------------------
-# 頼みごと → 仕事
-# ---------------------------------------------------------------------------
-@app.post("/api/request")
-async def request_job(text: Optional[str] = Form(None), file: Optional[UploadFile] = File(None), t: Tenant = Depends(current)) -> dict:
-    day = today()
-    if file is not None:  # ファイルが付いていれば、注文から見積書を作る
-        return {"job": "estimate", "with_file": True}
-    if not text or not text.strip():
-        raise HTTPException(400, "頼みたいことを書いてください。")
-    if len(text) > 500:
-        raise HTTPException(400, "500文字までで書いてください。")
-    try:
-        route = reader_of(t).route(text)
-    except ExtractionError as e:
-        raise HTTPException(400, str(e)) from e
-    if route.job is None:
-        return {"job": None}
-    out: dict = {"job": route.job}
-    # 期間の言葉が無ければ初期値（請求は今月、案内は来月から3か月）。言葉があるのに分からなければ、選んでもらう
-    if route.job == "invoices":
-        month = month_from_phrase(route.period_phrase, day) if route.period_phrase else f"{day.year:04d}-{day.month:02d}"
-        out["month"], out["period_unknown"] = month, month is None
-    elif route.job == "notices":
-        window = window_from_phrase(route.period_phrase, day)
-        out["period_unknown"] = window is None
-        if window:
-            out["start_month"], out["end_month"] = window[0].isoformat()[:7], window[1].isoformat()[:7]
-    return out
-
-
-# ---------------------------------------------------------------------------
-# 仕事①：見積書
-# ---------------------------------------------------------------------------
-def _estimate_calc(req: EstimateRequest, t: Tenant):
-    try:
-        tmap = estimate.load_map(t.path("templates", "estimate.map.json"))
-    except ExportError as e:
-        raise HTTPException(500, str(e)) from e
-    return estimate.calculate_estimate(req, master_of(t), tax_rate=tax_rate(t), confidence_threshold=settings.confidence_threshold, max_lines=tmap.rows)
-
-
-@app.post("/api/estimate/read")
-async def estimate_read(file: Optional[UploadFile] = File(None), text: Optional[str] = Form(None), t: Tenant = Depends(current)) -> dict:
-    filename, data = await _read_upload(file)
-    if data is None and not (text and text.strip()):
-        raise HTTPException(400, "注文のファイルか文章を入れてください。")
-    try:
-        doc = load_input(filename, data, text)
-        extraction = reader_of(t).extract_order(doc)
-    except ExtractionError as e:
-        raise HTTPException(400, str(e)) from e
-    try:
-        req = EstimateRequest(header=estimate.header_from_extraction(extraction), lines=estimate.lines_from_extraction(extraction, master_of(t)))
-    except ValidationError as e:
-        raise HTTPException(400, "読み取り結果をうまく並べられませんでした。") from e
-    return {
-        "filename": doc.filename, "kind": doc.kind, "text": doc.text if doc.kind == "text" else None,
-        "notes": extraction.unreadable_notes, "request": req.model_dump(mode="json"),
-        "result": _estimate_calc(req, t).model_dump(mode="json"),
-    }
-
-
-@app.post("/api/estimate/check")
-def estimate_check(req: EstimateRequest, t: Tenant = Depends(current)) -> dict:
-    return _estimate_calc(req, t).model_dump(mode="json")
 
 
 def _download(name: str, content: bytes, media: str, total: Optional[Decimal] = None) -> Response:
@@ -271,84 +276,356 @@ def _download(name: str, content: bytes, media: str, total: Optional[Decimal] = 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-@app.post("/api/estimate/finish")
-def estimate_finish(req: EstimateRequest, t: Tenant = Depends(current)) -> Response:
-    result = _estimate_calc(req, t)
+# ---------------------------------------------------------------------------
+# 頼みごと → スキル
+# ---------------------------------------------------------------------------
+@app.post("/api/request")
+async def request_job(text: Optional[str] = Form(None), file: Optional[UploadFile] = File(None), ctx: Ctx = Depends(current)) -> dict:
+    skills = ctx.skills()
+    if file is not None:
+        s = skill_for(skills, ctx.user.role, stype="estimate")
+        return {"skill_id": s.id, "type": s.type} if s else {"skill_id": None}
+    if not text or not text.strip():
+        raise HTTPException(400, "頼みたいことを書いてください。")
+    if len(text) > 500:
+        raise HTTPException(400, "500文字までで書いてください。")
+    try:
+        route = reader_of(ctx, None).route(text)
+    except ExtractionError as e:
+        raise HTTPException(400, str(e)) from e
+    s = skill_for(skills, ctx.user.role, stype=JOB_TO_TYPE.get(route.job or "", ""))
+    if s is None:
+        return {"skill_id": None}
+    out: dict = {"skill_id": s.id, "type": s.type}
+    day = today()
+    # 期間の言葉が無ければ初期値（請求は今月、案内は来月から3か月）。言葉があるのに分からなければ、選んでもらう
+    if s.type == "invoice_batch":
+        month = month_from_phrase(route.period_phrase, day) if route.period_phrase else f"{day.year:04d}-{day.month:02d}"
+        out["month"], out["period_unknown"] = month, month is None
+    elif s.type == "notice_batch":
+        window = window_from_phrase(route.period_phrase, day)
+        out["period_unknown"] = window is None
+        if window:
+            out["start_month"], out["end_month"] = window[0].isoformat()[:7], window[1].isoformat()[:7]
+    elif s.type == "knowledge_qa":
+        out["question"] = text.strip()
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 型①：見積書
+# ---------------------------------------------------------------------------
+def _est_map(ctx: Ctx, s: Skill):
+    try:
+        return estimate.load_map(s.file(ctx.tenant, "template_map"))
+    except ExportError as e:
+        raise HTTPException(500, str(e)) from e
+
+
+def _est_master(ctx: Ctx, s: Skill) -> PriceMaster:
+    try:
+        return PriceMaster.from_csv(s.file(ctx.tenant, "master"))
+    except (OSError, MasterError) as e:
+        raise HTTPException(500, f"単価表を読めません: {e}") from e
+
+
+def _est_calc(ctx: Ctx, s: Skill, req: EstimateRequest):
+    return estimate.calculate_estimate(req, _est_master(ctx, s), tax_rate=tax_rate(ctx.tenant),
+                                       confidence_threshold=settings.confidence_threshold, max_lines=_est_map(ctx, s).rows)
+
+
+def _samples(ctx: Ctx, s: Skill) -> list[dict]:
+    if not s.settings.get("samples"):
+        return []
+    idx = s.file(ctx.tenant, "samples") / "index.json"
+    if not idx.is_file():
+        return []
+    return [x for x in json.loads(idx.read_text(encoding="utf-8")) if (idx.parent / x["file"]).is_file()]
+
+
+@app.get("/api/skills/{sid}/info")
+def estimate_info(sid: str, ctx: Ctx = Depends(current)) -> dict:
+    s = ctx.skill(sid, "estimate")
+    return {
+        "samples": _samples(ctx, s),
+        "master": [{"code": i.code, "name": i.name, "spec": i.spec, "unit": i.unit, "unit_price": str(i.unit_price), "category": i.category}
+                   for i in _est_master(ctx, s).items],
+    }
+
+
+@app.get("/api/skills/{sid}/samples/{name}", include_in_schema=False)
+def estimate_sample(sid: str, name: str, ctx: Ctx = Depends(current)) -> FileResponse:
+    s = ctx.skill(sid, "estimate")
+    if name not in {x["file"] for x in _samples(ctx, s)}:
+        raise HTTPException(404, "見本が見つかりません。")
+    return FileResponse(s.file(ctx.tenant, "samples") / name, filename=name)
+
+
+@app.post("/api/skills/{sid}/read")
+async def estimate_read(sid: str, file: Optional[UploadFile] = File(None), text: Optional[str] = Form(None), ctx: Ctx = Depends(current)) -> dict:
+    s = ctx.skill(sid, "estimate")
+    filename, data = await _read_upload(file)
+    if data is None and not (text and text.strip()):
+        raise HTTPException(400, "注文のファイルか文章を入れてください。")
+    try:
+        doc = load_input(filename, data, text)
+        extraction = reader_of(ctx, s).extract_order(doc)
+    except ExtractionError as e:
+        raise HTTPException(400, str(e)) from e
+    try:
+        req = EstimateRequest(header=estimate.header_from_extraction(extraction), lines=estimate.lines_from_extraction(extraction, _est_master(ctx, s)))
+    except ValidationError as e:
+        raise HTTPException(400, "読み取り結果をうまく並べられませんでした。") from e
+    result = _est_calc(ctx, s, req)
+    ctx.log("estimate.read", s, file=doc.filename, kind=doc.kind, lines=len(req.lines), review=result.review_count)
+    return {"filename": doc.filename, "kind": doc.kind, "text": doc.text if doc.kind == "text" else None,
+            "notes": extraction.unreadable_notes, "request": req.model_dump(mode="json"), "result": result.model_dump(mode="json")}
+
+
+@app.post("/api/skills/{sid}/check-estimate")
+def estimate_check(sid: str, req: EstimateRequest, ctx: Ctx = Depends(current)) -> dict:
+    return _est_calc(ctx, ctx.skill(sid, "estimate"), req).model_dump(mode="json")
+
+
+@app.post("/api/skills/{sid}/finish-estimate")
+def estimate_finish(sid: str, req: EstimateRequest, ctx: Ctx = Depends(current)) -> Response:
+    s = ctx.skill(sid, "estimate")
+    result = _est_calc(ctx, s, req)
     stamp = now()
     try:
-        name, content = estimate.export(result, req.header, t.public_info(), t.path("templates", "estimate.xlsx"),
-                                        estimate.load_map(t.path("templates", "estimate.map.json")), stamp.date(), stamp.strftime("Q%Y%m%d-%H%M%S"))
+        name, content = estimate.export(result, req.header, ctx.tenant.public_info(), s.file(ctx.tenant, "template"),
+                                        _est_map(ctx, s), stamp.date(), stamp.strftime("Q%Y%m%d-%H%M%S"))
     except ExportError as e:
         return JSONResponse({"detail": str(e)}, status_code=422)
+    ctx.log("estimate.finish", s, file=name, total=str(result.total), lines=len(result.lines))
     return _download(name, content, XLSX, result.total)
 
 
 # ---------------------------------------------------------------------------
-# 仕事②：請求書をまとめて
+# 型②：請求書をまとめて
 # ---------------------------------------------------------------------------
-def _invoice_batch(req: InvoiceRequest, t: Tenant):
+def _invoice_batch(ctx: Ctx, s: Skill, req: InvoiceRequest):
+    t = ctx.tenant
     try:
-        tmap = invoices.load_map(t.path("templates", "invoice.map.json"))
+        tmap = invoices.load_map(s.file(t, "template_map"))
+        master = PriceMaster.from_csv(s.file(t, "master"))
+        batch = invoices.build(req, invoices.load_customers(s.file(t, "customers")), invoices.load_deliveries(s.file(t, "deliveries")),
+                               master, tax_rate(t), tmap.rows)
     except ExportError as e:
         raise HTTPException(500, str(e)) from e
-    try:
-        return invoices.build(req, invoices.load_customers(t.path("customers.csv")), invoices.load_deliveries(t.path("deliveries.csv")),
-                              master_of(t), tax_rate(t), tmap.rows), tmap
-    except LedgerError as e:
+    except (LedgerError, MasterError) as e:
         raise HTTPException(400, str(e)) from e
+    return batch, tmap
 
 
-@app.post("/api/invoices/check")
-def invoices_check(req: InvoiceRequest, t: Tenant = Depends(current)) -> dict:
-    return _invoice_batch(req, t)[0].model_dump(mode="json")
+@app.post("/api/skills/{sid}/check-invoices")
+def invoices_check(sid: str, req: InvoiceRequest, ctx: Ctx = Depends(current)) -> dict:
+    return _invoice_batch(ctx, ctx.skill(sid, "invoice_batch"), req)[0].model_dump(mode="json")
 
 
-@app.post("/api/invoices/finish")
-def invoices_finish(req: InvoiceRequest, t: Tenant = Depends(current)) -> Response:
-    batch, tmap = _invoice_batch(req, t)
+@app.post("/api/skills/{sid}/finish-invoices")
+def invoices_finish(sid: str, req: InvoiceRequest, ctx: Ctx = Depends(current)) -> Response:
+    s = ctx.skill(sid, "invoice_batch")
+    batch, tmap = _invoice_batch(ctx, s, req)
     try:
-        name, content, _ = invoices.export(batch, t.path("templates", "invoice.xlsx"), tmap)
+        name, content, files = invoices.export(batch, s.file(ctx.tenant, "template"), tmap)
     except ExportError as e:
         return JSONResponse({"detail": str(e)}, status_code=422)
+    ctx.log("invoices.finish", s, month=req.month, files=len(files), total=str(batch.grand_total))
     return _download(name, content, "application/zip", batch.grand_total)
 
 
 # ---------------------------------------------------------------------------
-# 仕事③：お客さんへの案内をまとめて
+# 型③：お客さんへの案内をまとめて
 # ---------------------------------------------------------------------------
-def _notice_batch(req: NoticeRequest, t: Tenant, allow_draft: bool = True):
-    reader = reader_of(t)
+def _notice_batch(ctx: Ctx, s: Skill, req: NoticeRequest, allow_draft: bool):
+    t = ctx.tenant
+    reader = reader_of(ctx, s) if allow_draft else None
 
     def drafter(category: str, title: str):
+        if reader is None:
+            return None, None
         try:
             return reader.draft_letter(category, title)
         except ExtractionError as e:
             return None, str(e)
 
     try:
-        rules = notices.load_rules(t.path("notice_rules.csv"))
-        return notices.build(req, notices.load_records(t.path("installs.csv")), invoices.load_customers(t.path("customers.csv")), rules, drafter,
+        rules = notices.load_rules(s.file(t, "rules"))
+        return notices.build(req, notices.load_records(s.file(t, "records")), invoices.load_customers(s.file(t, "customers")), rules, drafter,
                              allow_draft=allow_draft)
     except ValidationError:
         raise
-    except ValueError as e:  # 案内の決まりの書き方・期間の指定の誤り
+    except ValueError as e:  # 台帳・案内の決まりの書き方、期間の指定の誤り
         raise HTTPException(400, str(e)) from e
 
 
-@app.post("/api/notices/check")
-def notices_check(req: NoticeRequest, t: Tenant = Depends(current)) -> dict:
-    batch, notes = _notice_batch(req, t)
+@app.post("/api/skills/{sid}/check-notices")
+def notices_check(sid: str, req: NoticeRequest, ctx: Ctx = Depends(current)) -> dict:
+    s = ctx.skill(sid, "notice_batch")
+    batch, notes = _notice_batch(ctx, s, req, allow_draft=True)
+    drafted = [l.category for l in batch.letters if l.category not in req.letters]
+    if drafted:
+        ctx.log("notices.draft", s, categories=drafted)
     return {**batch.model_dump(mode="json"), "notes": notes}
 
 
-@app.post("/api/notices/finish")
-def notices_finish(req: NoticeRequest, t: Tenant = Depends(current)) -> Response:
-    batch, _ = _notice_batch(req, t, allow_draft=False)  # 仕上げでは下書きし直さない（画面で確かめた本文だけを使う）
+@app.post("/api/skills/{sid}/finish-notices")
+def notices_finish(sid: str, req: NoticeRequest, ctx: Ctx = Depends(current)) -> Response:
+    s = ctx.skill(sid, "notice_batch")
+    batch, _ = _notice_batch(ctx, s, req, allow_draft=False)  # 仕上げでは下書きし直さない（画面で確かめた本文だけ）
     try:
-        name, content, _ = notices.export(batch, t.public_info(), today())
+        name, content, _ = notices.export(batch, ctx.tenant.public_info(), today())
     except ExportError as e:
         return JSONResponse({"detail": str(e)}, status_code=422)
+    ctx.log("notices.finish", s, letters=sum(1 for x in batch.targets if not x.excluded))
     return _download(name, content, "application/zip")
+
+
+# ---------------------------------------------------------------------------
+# 型④：社内の質問
+# ---------------------------------------------------------------------------
+class AskBody(BaseModel):
+    question: str = Field(..., max_length=qa.MAX_QUESTION)
+
+
+def _kb_sections(ctx: Ctx, s: Skill):
+    return KnowledgeBase(ctx.tenant.path("knowledge")).sections(s.settings.get("documents") or None)
+
+
+@app.post("/api/skills/{sid}/ask")
+def ask(sid: str, body: AskBody, ctx: Ctx = Depends(current)) -> dict:
+    s = ctx.skill(sid, "knowledge_qa")
+    mask = s.settings.get("mask_personal_info", ctx.tenant.ai.get("mask_personal_info", True))
+    try:
+        result = qa.ask(body.question, _kb_sections(ctx, s), reader_of(ctx, s), mask=bool(mask))
+    except qa.QAError as e:
+        raise HTTPException(400, str(e)) from e
+    except ExtractionError as e:
+        raise HTTPException(400, str(e)) from e
+    from .core.knowledge import mask_personal_info
+
+    ctx.log("qa.ask", s, question=mask_personal_info(body.question)[0], found=result.found,
+            citations=[f"{c['doc_id']}#{c['section_id']}" for c in result.citations], invalid_citations=result.invalid_citations)
+    return result.public()
+
+
+@app.get("/api/skills/{sid}/source/{doc_id}/{section_id}")
+def source(sid: str, doc_id: str, section_id: str, ctx: Ctx = Depends(current)) -> dict:
+    s = ctx.skill(sid, "knowledge_qa")
+    for sec in _kb_sections(ctx, s):
+        if sec.doc_id == doc_id and sec.section_id == section_id:
+            return {"title": sec.title, "heading": sec.heading, "text": sec.text}
+    raise HTTPException(404, "その箇所は見つかりません。")
+
+
+# ---------------------------------------------------------------------------
+# 管理者のページ
+# ---------------------------------------------------------------------------
+class NewUser(BaseModel):
+    login_id: str = Field(..., max_length=40)
+    name: str = Field(..., max_length=40)
+    role: str = Field(..., pattern="^(admin|staff)$")
+
+
+class ActiveBody(BaseModel):
+    active: bool
+
+
+@app.get("/api/admin/users")
+def admin_users(ctx: Ctx = Depends(admin)) -> dict:
+    return {"users": [u.public() for u in ctx.store.users()], "roles": list(ROLES)}
+
+
+@app.post("/api/admin/users")
+def admin_add_user(body: NewUser, ctx: Ctx = Depends(admin)) -> dict:
+    try:
+        user, password = ctx.store.add_user(body.login_id, body.name, body.role, now=now())
+    except StoreError as e:
+        raise HTTPException(400, str(e)) from e
+    ctx.log("admin.user_add", login_id=user.login_id, role=user.role)
+    return {"user": user.public(), "password": password}
+
+
+@app.post("/api/admin/users/{user_id}/active")
+def admin_set_active(user_id: int, body: ActiveBody, ctx: Ctx = Depends(admin)) -> dict:
+    try:
+        user = ctx.store.set_active(user_id, body.active)
+    except StoreError as e:
+        raise HTTPException(400, str(e)) from e
+    ctx.log("admin.user_active", login_id=user.login_id, active=user.active)
+    return {"user": user.public()}
+
+
+@app.post("/api/admin/users/{user_id}/reset")
+def admin_reset(user_id: int, ctx: Ctx = Depends(admin)) -> dict:
+    try:
+        password = ctx.store.reset_password(user_id)
+    except StoreError as e:
+        raise HTTPException(400, str(e)) from e
+    target = ctx.store.get_user(user_id)
+    ctx.log("admin.user_reset", login_id=target.login_id if target else None)
+    return {"password": password}
+
+
+@app.get("/api/admin/usage")
+def admin_usage(ctx: Ctx = Depends(admin)) -> dict:
+    n = now()
+    names = {s.id: s.name for s in ctx.skills()}
+    summary = ctx.store.month_summary(month_of(n))
+    for row in summary["skills"]:
+        row["name"] = names.get(row["skill_id"], "頼みごとの振り分け" if row["skill_id"] is None else row["skill_id"])
+    return {**summary, **cap_status(ctx.store, cap_of(ctx.tenant), n), "provider": provider_of(ctx.tenant), "mock": mock_reason(ctx.tenant) is not None}
+
+
+ACTION_LABELS = {
+    "login": "ログイン", "login_failed": "ログイン失敗", "logout": "ログアウト",
+    "estimate.read": "見積：注文を読み取り", "estimate.finish": "見積：Excelを作成",
+    "invoices.finish": "請求：まとめて作成", "notices.draft": "案内：本文の下書き", "notices.finish": "案内：まとめて作成",
+    "qa.ask": "質問", "admin.user_add": "社員を追加", "admin.user_active": "社員の利用を変更", "admin.user_reset": "パスワードを再発行",
+}
+
+
+def _yen(v) -> str:
+    try:
+        return f"{Decimal(str(v)):,.0f}円"
+    except Exception:  # 記録が壊れていても一覧は出す
+        return str(v)
+
+
+def describe(action: str, d: dict) -> str:
+    """記録の中身を、管理者が読める日本語の一文にする。"""
+    role = {"admin": "管理者", "staff": "一般"}
+    if action in ("admin.user_add",):
+        return f"ログインID {d.get('login_id')}（{role.get(d.get('role'), d.get('role'))}）"
+    if action == "admin.user_active":
+        return f"ログインID {d.get('login_id')} を{'使えるように' if d.get('active') else '止めた'}"
+    if action in ("admin.user_reset", "login_failed"):
+        return f"ログインID {d.get('login_id')}"
+    if action == "qa.ask":
+        found = "答えた（出典 " + "、".join(d.get("citations") or []) + "）" if d.get("found") else "資料に見当たらない"
+        return f"「{d.get('question', '')}」→ {found}"
+    if action == "estimate.read":
+        return f"{d.get('file')} を読み取り（{d.get('lines')}行、赤枠 {d.get('review')}）"
+    if action == "estimate.finish":
+        return f"{d.get('file')}（合計 {_yen(d.get('total'))}）"
+    if action == "invoices.finish":
+        y, m = str(d.get("month", "-")).split("-")[:2] if "-" in str(d.get("month", "")) else ("", "")
+        return f"{int(y)}年{int(m)}月分 {d.get('files')}ファイル（合計 {_yen(d.get('total'))}）" if y else ""
+    if action == "notices.draft":
+        return "、".join(d.get("categories") or [])
+    if action == "notices.finish":
+        return f"{d.get('letters')}通"
+    return ""
+
+
+@app.get("/api/admin/log")
+def admin_log(limit: int = 200, user_id: Optional[int] = None, skill_id: Optional[str] = None, ctx: Ctx = Depends(admin)) -> dict:
+    rows = ctx.store.audit(limit=limit, user_id=user_id, skill_id=skill_id)
+    for r in rows:
+        r["label"] = ACTION_LABELS.get(r["action"], r["action"])
+        r["text"] = describe(r["action"], r["detail"])
+    return {"rows": rows}
 
 
 @app.exception_handler(TenantError)

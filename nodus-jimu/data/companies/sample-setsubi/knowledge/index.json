@@ -1,0 +1,47 @@
+[
+  {
+    "id": "D001",
+    "title": "就業規則（抜粋）",
+    "file": "就業規則（抜粋）.docx",
+    "sha256": "c7e2838349494d5c5e7c35c3bdda50c7a8ec012f711f78f7821c5a1d4682cb75",
+    "imported_at": "2026-11-29T04:50:59",
+    "sections": 4,
+    "chars": 271
+  },
+  {
+    "id": "D002",
+    "title": "見積の決まり",
+    "file": "見積の決まり.pdf",
+    "sha256": "fb18277b326ca4e2a50710bc01d55598ced050193e841ac804718054ddd3ad75",
+    "imported_at": "2026-11-29T04:51:00",
+    "sections": 1,
+    "chars": 256
+  },
+  {
+    "id": "D003",
+    "title": "製品の保証と点検",
+    "file": "製品の保証と点検.xlsx",
+    "sha256": "fb2cedf129786a66784c27d60a435eb3144025b1cc877ae0007ec8aa096c3e47",
+    "imported_at": "2026-11-29T04:51:00",
+    "sections": 1,
+    "chars": 279
+  },
+  {
+    "id": "D004",
+    "title": "安全作業の手順",
+    "file": "安全作業の手順.md",
+    "sha256": "0a58e26578141e2e873519bd1973150740d461bebec82f115b0b7d0e19fe537d",
+    "imported_at": "2026-11-29T04:51:00",
+    "sections": 4,
+    "chars": 165
+  },
+  {
+    "id": "D005",
+    "title": "よくある質問",
+    "file": "よくある質問.txt",
+    "sha256": "b205e89bad047be3cdc2a264ee0d3d3d0ff228f714fccdd0979d115a425e2e77",
+    "imported_at": "2026-11-29T04:51:00",
+    "sections": 4,
+    "chars": 192
+  }
+]

@@ -1,0 +1,10 @@
+type: notice_batch
+name: 契約更新の案内を出す
+note: 更新の時期の荷主へ
+roles:
+- admin
+order: 30
+settings:
+  records: installs.csv
+  customers: customers.csv
+  rules: notice_rules.csv

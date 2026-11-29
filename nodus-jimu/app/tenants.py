@@ -1,7 +1,8 @@
 """会社（利用者）ごとのデータとログイン。
 
-1社につき data/companies/<会社コード>/ に、会社の情報・単価表・取引先・納品・設置の台帳・書式を置く。
+1社につき data/companies/<会社コード>/ に、会社の情報・スキルの設定・台帳・書式・資料・データベースを置く。
 画面からの要求は、ログインしている会社のフォルダの中だけを読む（他社のフォルダには届かない）。
+社員のログインは会社ごとのデータベース（core/store.py）。
 """
 from __future__ import annotations
 
@@ -65,8 +66,19 @@ class Tenant:
         return p
 
     def public_info(self) -> dict:
-        """書類に載せる会社の情報（パスワードは含めない）。"""
-        return {k: v for k, v in self.info.items() if k != "password_hash"}
+        """書類に載せる会社の情報（名前・住所・電話・登録番号・振込先）。"""
+        return {k: v for k, v in self.info.items() if isinstance(v, str)}
+
+    @property
+    def store(self):
+        from .core.store import Store
+
+        return Store(self.dir / "app.db")
+
+    @property
+    def ai(self) -> dict:
+        """AIの設定（provider・model・monthly_cap_yen・mask_personal_info）。"""
+        return dict(self.info.get("ai") or {})
 
 
 class TenantStore:
@@ -74,7 +86,8 @@ class TenantStore:
         self.root = Path(root)
 
     def get(self, company_id: Optional[str]) -> Optional[Tenant]:
-        if not company_id or not COMPANY_ID_RE.match(company_id):
+        company_id = (company_id or "").strip().lower()
+        if not COMPANY_ID_RE.match(company_id):
             return None
         d = self.root / company_id
         info_path = d / "company.json"
@@ -82,11 +95,3 @@ class TenantStore:
             return None
         info = json.loads(info_path.read_text(encoding="utf-8"))
         return Tenant(id=company_id, dir=d, info=info)
-
-    def authenticate(self, company_id: str, password: str) -> Optional[Tenant]:
-        t = self.get((company_id or "").strip().lower())
-        if t is None:
-            # 存在しない会社コードでも同じくらい時間をかける（会社コードの有無を当てられないように）
-            verify_password(password, hash_password("x", b"0" * 16))
-            return None
-        return t if verify_password(password, t.info.get("password_hash", "")) else None

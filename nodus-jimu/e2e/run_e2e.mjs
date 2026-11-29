@@ -1,5 +1,5 @@
-// 画面の通し確認（見本モード）。1280x800 と 1024x768 で、ログイン → 3つの仕事 → 仕上げ まで操作し、
-// 各状態の画面を撮る。できたファイル（Excel・Word）は e2e/verify_outputs.py で確かめ、PDF・画像にする。
+// 画面の通し確認（見本モード）。1280x800 と 1024x768 で、ログイン → 3つの仕事 → 仕上げ、社内の質問、
+// 管理者のページ、一般の社員の画面まで操作し、各状態の画面を撮る。できたファイル（Excel・Word）は e2e/verify_outputs.py で確かめ、PDF・画像にする。
 //   node e2e/run_e2e.mjs
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,8 +18,13 @@ const URL_ = `http://127.0.0.1:${PORT}/`;
 
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(filesDir, { recursive: true });
+// 見本の会社を別の場所に写して使う（リポジトリの data/ は書き換えない）。見本の社員もそこに作る
+const companies = path.join(outDir, 'companies');
+const prep = spawnSync('python', ['-c', `import shutil,sys; sys.path.insert(0,'scripts'); from seed_demo_users import seed; from pathlib import Path
+shutil.copytree('data/companies', ${JSON.stringify(companies)}, ignore=shutil.ignore_patterns('app.db')); seed(Path(${JSON.stringify(companies)}))`], { cwd: base, stdio: 'inherit' });
+if (prep.status !== 0) throw new Error('could not prepare demo companies');
 const server = spawn('python', ['-m', 'uvicorn', 'app.main:app', '--port', String(PORT), '--log-level', 'warning'], {
-  cwd: base, env: { ...process.env, MOCK_MODE: 'true', SECRET_KEY: 'e2e-secret' }, stdio: 'inherit',
+  cwd: base, env: { ...process.env, MOCK_MODE: 'true', SECRET_KEY: 'e2e-secret', COMPANIES_DIR: companies }, stdio: 'inherit',
 });
 process.on('exit', () => { try { server.kill(); } catch {} });
 
@@ -49,7 +54,7 @@ async function noHScroll(page, label) {
 
 // 仕上げボタンを押し、保存したファイルと、そのときの確認結果（サーバーの計算）を控える
 async function finish(page, vp, job, lastCheck) {
-  const respP = page.waitForResponse((r) => r.url().endsWith(`/api/${job}/finish`));
+  const respP = page.waitForResponse((r) => r.url().endsWith(`/finish-${job}`));
   const dlP = page.waitForEvent('download');
   await page.click('#finishBtn');
   const [resp, dl] = await Promise.all([respP, dlP]);
@@ -66,8 +71,11 @@ async function finish(page, vp, job, lastCheck) {
 function track(page) {
   const last = {};
   page.on('response', async (r) => {
-    const m = r.url().match(/\/api\/(invoices|notices|estimate)\/(check|read)$/);
-    if (m && r.ok()) { try { const j = await r.json(); last[m[1]] = j.result || j; } catch {} }
+    const m = r.url().match(/\/api\/skills\/[^/]+\/(check-invoices|check-notices|check-estimate|read)$/);
+    if (m && r.ok()) {
+      const job = { 'check-invoices': 'invoices', 'check-notices': 'notices', 'check-estimate': 'estimate', read: 'estimate' }[m[1]];
+      try { const j = await r.json(); last[job] = j.result || j; } catch {}
+    }
   });
   return last;
 }
@@ -87,10 +95,10 @@ for (const vp of [{ name: '1280x800', width: 1280, height: 800 }, { name: '1024x
   // ログイン
   await page.goto(URL_);
   await shot(page, dir, '01_login');
-  await page.fill('#company', 'sample-setsubi'); await page.fill('#password', 'wrong'); await page.click('button[type=submit]');
+  await page.fill('#company', 'sample-setsubi'); await page.fill('#login_id', 'jimu'); await page.fill('#password', 'wrong'); await page.click('button[type=submit]');
   await page.waitForSelector('#err:not([hidden])');
   await shot(page, dir, '02_login_error');
-  await page.fill('#password', 'setsubi-demo'); await page.click('button[type=submit]');
+  await page.fill('#password', 'setsubi-jimu'); await page.click('button[type=submit]');
   await page.waitForSelector('#home:not([hidden])'); await settle(page);
   await shot(page, dir, '03_home');
   await noHScroll(page, `${vp.name} home`);
@@ -125,7 +133,7 @@ for (const vp of [{ name: '1280x800', width: 1280, height: 800 }, { name: '1024x
   await finish(page, vp.name, 'invoices', last.invoices);
 
   // ③ 案内（ボタンから）
-  await page.click('#back'); await page.click('[data-job="notices"]');
+  await page.click('#back'); await page.click('[data-skill="notices"]');
   await page.waitForSelector('#ntBody tr'); await settle(page);
   await shot(page, dir, '06_notices_review');
   check(await redCount(page, '#ntBanner') > 0, `${vp.name}: 案内で赤枠が出る`);
@@ -156,8 +164,40 @@ for (const vp of [{ name: '1280x800', width: 1280, height: 800 }, { name: '1024x
   await finish(page, vp.name, 'estimate', last.estimate);
   await noHScroll(page, `${vp.name} estimate`);
 
+  // ④ 社内の質問（頼みごとから）
+  await page.click('#back');
+  await page.fill('#ask', '見積書の有効期限は何日ですか'); await page.click('#askForm button[type=submit]');
+  await page.waitForSelector('#qaAnswer:not([hidden])'); await settle(page);
+  check((await page.locator('#qaAnswer').innerText()).includes('見積の決まり'), `${vp.name}: 質問の答えに出典（見積の決まり）が付く`);
+  await page.click('#qaAnswer [data-src="0"]'); await page.waitForSelector('#qaAnswer .src:not([hidden])');
+  await shot(page, dir, '10_question');
+  await page.fill('#qaInput', '会社の創業は何年ですか'); await page.click('#qaForm button[type=submit]'); await settle(page);
+  check((await page.locator('#qaAnswer').innerText()).includes('見当たりません'), `${vp.name}: 資料に無いことは「見当たりません」`);
+  await shot(page, dir, '11_question_not_found');
+  await noHScroll(page, `${vp.name} question`);
+
+  // 管理者のページ
+  await page.click('#back'); await page.click('#adminLink');
+  await page.waitForSelector('#admUsers tr'); await settle(page);
+  check((await page.locator('#admLog').innerText()).includes('質問'), `${vp.name}: 記録に質問が残る`);
+  await page.fill('#admName', '見本 次郎'); await page.fill('#admLogin', `jiro${vp.width}`); await page.click('#admAdd button[type=submit]');
+  await page.waitForSelector('#admPw:not([hidden])'); await settle(page);
+  check((await page.locator('#admPw').innerText()).includes('仮のパスワード'), `${vp.name}: 社員を足すと仮のパスワードが出る`);
+  await shot(page, dir, '12_admin');
+  await noHScroll(page, `${vp.name} admin`);
+
   check(errors.length === 0, `${vp.name}: 画面のエラーなし ${errors.join(' / ')}`);
   await ctx.close();
+
+  // 一般の社員：使えるスキルだけが出る。管理のボタンは出ない
+  const ctx2 = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, locale: 'ja-JP' });
+  const p2 = await ctx2.newPage();
+  await p2.goto(URL_);
+  await p2.fill('#company', 'sample-setsubi'); await p2.fill('#login_id', 'eigyo'); await p2.fill('#password', 'setsubi-eigyo'); await p2.click('button[type=submit]');
+  await p2.waitForSelector('#skillButtons [data-skill]'); await settle(p2);
+  check(await p2.locator('[data-skill="invoices"]').count() === 0 && await p2.locator('#adminLink').isHidden(), `${vp.name}: 一般の社員には請求と管理が出ない`);
+  await shot(p2, dir, '13_staff_home');
+  await ctx2.close();
 }
 await browser.close();
 server.kill();

@@ -2,3 +2,5 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+data/companies/*/app.db
+e2e/output/companies/

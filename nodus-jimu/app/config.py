@@ -6,6 +6,7 @@ import secrets
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from typing import Optional
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
@@ -38,6 +39,18 @@ def parse_tax_rate(raw: str) -> Decimal:
     return rate
 
 
+def parse_yen(raw) -> Optional[Decimal]:
+    if raw is None or str(raw).strip() == "":
+        return None
+    try:
+        v = Decimal(str(raw).strip())
+    except InvalidOperation as e:
+        raise ValueError(f"金額が数として読めません: {raw!r}") from e
+    if not v.is_finite() or v < 0:
+        raise ValueError(f"金額は 0 以上で書いてください: {raw!r}")
+    return v
+
+
 def _ratio(name: str, default: str) -> float:
     raw = (os.getenv(name) or default).strip()
     try:
@@ -51,18 +64,23 @@ def _ratio(name: str, default: str) -> float:
 
 @dataclass(frozen=True)
 class Settings:
+    product_name: str
     mock_mode: bool
-    llm_provider: str
-    anthropic_api_key: str | None
+    anthropic_api_key: Optional[str]
     anthropic_model: str
     anthropic_effort: str
     anthropic_fallbacks: bool
-    openai_api_key: str | None
-    openai_model: str
+    gemini_api_key: Optional[str]
+    google_cloud_project: Optional[str]
+    google_cloud_location: str
+    gemini_model: str
+    default_provider: str
+    default_monthly_cap_yen: Optional[Decimal]
     default_tax_rate: Decimal
     confidence_threshold: float
     max_upload_bytes: int
     companies_dir: Path
+    prices_path: Path
     secret_key: str
     secret_key_is_random: bool
     cookie_secure: bool
@@ -74,19 +92,27 @@ def load_settings() -> Settings:
     mb = float(os.getenv("MAX_UPLOAD_MB") or "10")
     if not 0 < mb <= 50:
         raise ValueError("MAX_UPLOAD_MB は 0 より大きく 50 以下で書いてください")
+    provider = (os.getenv("AI_PROVIDER") or "anthropic").strip().lower()
+    if provider not in {"anthropic", "gemini"}:
+        raise ValueError("AI_PROVIDER は anthropic か gemini にしてください")
     return Settings(
+        product_name=(os.getenv("PRODUCT_NAME") or "うちの番頭").strip(),
         mock_mode=_bool("MOCK_MODE", False),
-        llm_provider=(os.getenv("LLM_PROVIDER") or "anthropic").strip().lower(),
         anthropic_api_key=os.getenv("ANTHROPIC_API_KEY") or None,
         anthropic_model=os.getenv("ANTHROPIC_MODEL") or "claude-opus-5-5",
         anthropic_effort=os.getenv("ANTHROPIC_EFFORT") or "medium",
         anthropic_fallbacks=_bool("ANTHROPIC_FALLBACKS", True),
-        openai_api_key=os.getenv("OPENAI_API_KEY") or None,
-        openai_model=os.getenv("OPENAI_MODEL") or "gpt-4.1",
+        gemini_api_key=os.getenv("GEMINI_API_KEY") or None,
+        google_cloud_project=os.getenv("GOOGLE_CLOUD_PROJECT") or None,
+        google_cloud_location=os.getenv("GOOGLE_CLOUD_LOCATION") or "asia-northeast1",
+        gemini_model=os.getenv("GEMINI_MODEL") or "gemini-3.5-flash",
+        default_provider=provider,
+        default_monthly_cap_yen=parse_yen(os.getenv("DEFAULT_MONTHLY_CAP_YEN") or "20000"),
         default_tax_rate=parse_tax_rate(os.getenv("TAX_RATE") or "0.10"),
         confidence_threshold=_ratio("CONFIDENCE_THRESHOLD", "0.8"),
         max_upload_bytes=int(mb * 1024 * 1024),
         companies_dir=_path("COMPANIES_DIR", BASE_DIR / "data" / "companies"),
+        prices_path=_path("PRICES_PATH", BASE_DIR / "data" / "prices.json"),
         secret_key=secret or secrets.token_urlsafe(32),
         secret_key_is_random=not secret,
         cookie_secure=_bool("COOKIE_SECURE", False),

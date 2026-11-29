@@ -7,5 +7,9 @@
   "own_names": [
     "株式会社サンプル設備工業"
   ],
-  "password_hash": "pbkdf2_sha256$240000$kZU2dExcBlw0OiIB+mdqnA==$RdZ8E13hkdTdtcCDBjXN9OD9xjBZDD1Az6aoGsKE3Lw="
+  "ai": {
+    "provider": "anthropic",
+    "monthly_cap_yen": "20000",
+    "mask_personal_info": true
+  }
 }

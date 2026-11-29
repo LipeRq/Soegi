@@ -1,0 +1,9 @@
+type: knowledge_qa
+name: 社内のことを聞く
+note: 決まり・手順・保証
+roles:
+- admin
+- staff
+order: 5
+settings:
+  mask_personal_info: true

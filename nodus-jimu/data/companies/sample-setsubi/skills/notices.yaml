@@ -1,0 +1,11 @@
+type: notice_batch
+name: 案内をまとめて出す
+note: 点検・交換の時期のお客さんへ
+roles:
+- admin
+- staff
+order: 30
+settings:
+  records: installs.csv
+  customers: customers.csv
+  rules: notice_rules.csv

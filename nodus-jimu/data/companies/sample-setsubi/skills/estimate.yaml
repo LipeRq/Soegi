@@ -1,0 +1,12 @@
+type: estimate
+name: 見積書を作る
+note: 注文のメール・FAX・PDFから
+roles:
+- admin
+- staff
+order: 10
+settings:
+  master: price_master.csv
+  template: templates/estimate.xlsx
+  template_map: templates/estimate.map.json
+  samples: samples

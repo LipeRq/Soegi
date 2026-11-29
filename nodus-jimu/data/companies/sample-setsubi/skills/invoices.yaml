@@ -1,0 +1,12 @@
+type: invoice_batch
+name: 請求書をまとめて作る
+note: 取引先ぜんぶの1か月分
+roles:
+- admin
+order: 20
+settings:
+  customers: customers.csv
+  deliveries: deliveries.csv
+  master: price_master.csv
+  template: templates/invoice.xlsx
+  template_map: templates/invoice.map.json
