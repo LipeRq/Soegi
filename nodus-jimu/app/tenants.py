@@ -56,7 +56,7 @@ class Tenant:
     @property
     def tax_rate(self) -> Optional[Decimal]:
         raw = self.info.get("tax_rate")
-        return parse_tax_rate(raw) if raw else None
+        return None if raw is None or str(raw).strip() == "" else parse_tax_rate(str(raw))
 
     def path(self, *parts: str) -> Path:
         p = (self.dir / Path(*parts)).resolve()

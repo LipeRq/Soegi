@@ -6,6 +6,7 @@ import secrets
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
@@ -65,6 +66,7 @@ class Settings:
     secret_key: str
     secret_key_is_random: bool
     cookie_secure: bool
+    timezone: ZoneInfo
 
 
 def load_settings() -> Settings:
@@ -88,4 +90,5 @@ def load_settings() -> Settings:
         secret_key=secret or secrets.token_urlsafe(32),
         secret_key_is_random=not secret,
         cookie_secure=_bool("COOKIE_SECURE", False),
+        timezone=ZoneInfo(os.getenv("TIMEZONE") or "Asia/Tokyo"),
     )

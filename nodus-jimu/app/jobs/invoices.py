@@ -62,16 +62,34 @@ class Customer:
     payment_terms: Optional[str]
 
 
-def _rows(path: Path) -> list[dict]:
+class LedgerError(ValueError):
+    """台帳（CSV）の書き方の誤り。画面にそのまま出す。"""
+
+
+def read_csv(path: Path, label: str) -> list[dict]:
     if not path.is_file():
         return []
+    rows = []
     with path.open(encoding="utf-8-sig", newline="") as f:
-        return [{k: (v or "").strip() for k, v in row.items()} for row in csv.DictReader(f)]
+        for lineno, row in enumerate(csv.DictReader(f, restkey="_extra"), start=2):
+            if row.get("_extra"):
+                raise LedgerError(f"{label}の {lineno} 行目の列が多すぎます。")
+            rows.append({k: (v or "").strip() for k, v in row.items() if isinstance(k, str) and k != "_extra"})
+    return rows
+
+
+def _unique(rows: list[dict], key: str, label: str) -> list[dict]:
+    seen: set[str] = set()
+    for r in rows:
+        if r.get(key) in seen:
+            raise LedgerError(f"{label}の「{r[key]}」が重複しています。")
+        seen.add(r.get(key))
+    return rows
 
 
 def load_customers(path: Path) -> dict[str, Customer]:
     out = {}
-    for r in _rows(path):
+    for r in _unique([r for r in read_csv(path, "取引先の一覧") if r.get("code")], "code", "取引先の一覧"):
         if r.get("code"):
             out[r["code"]] = Customer(
                 code=r["code"],
@@ -86,7 +104,7 @@ def load_customers(path: Path) -> dict[str, Customer]:
 
 
 def load_deliveries(path: Path) -> list[dict]:
-    return [r for r in _rows(path) if r.get("id")]
+    return _unique([r for r in read_csv(path, "納品の記録") if r.get("id")], "id", "納品の記録")
 
 
 def _line(row: dict, fix: Optional[DeliveryFix], master: PriceMaster) -> InvoiceLine:
@@ -106,12 +124,13 @@ def _line(row: dict, fix: Optional[DeliveryFix], master: PriceMaster) -> Invoice
         quantity = None
         issues.append(_issue("quantity_invalid", "quantity"))
 
-    price_raw = fix.unit_price if fix and fix.unit_price is not None else row.get("unit_price")
+    edited = fix is not None and fix.unit_price is not None
+    price_raw = fix.unit_price if edited else row.get("unit_price")
     if not blank(price_raw):
         unit_price = parse_price(price_raw)
         if unit_price is None:
             issues.append(_issue("price_invalid", "unit_price"))
-    elif item is not None:
+    elif item is not None and not edited:  # 担当者が単価を空にしたときは、単価表の値に戻さない
         unit_price = item.unit_price
     else:
         unit_price = None
@@ -325,7 +344,7 @@ def export(batch: InvoiceBatch, template: Path, tmap: TemplateMap) -> tuple[str,
                 text_cols=("date", "slip_no", "name", "unit"),
             )
             w.totals(batch.tax_rate)
-            fname = f"請求書_{safe_name(inv.customer_name)}_{batch.month.replace('-', '')}.xlsx"
+            fname = f"請求書_{safe_name(inv.customer_name)}_{safe_name(inv.customer_code)}_{batch.month.replace('-', '')}.xlsx"
             z.writestr(fname, w.to_bytes())
             names.append(fname)
         listname = f"請求一覧_{batch.month.replace('-', '')}.xlsx"

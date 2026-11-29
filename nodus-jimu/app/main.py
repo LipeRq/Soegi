@@ -24,9 +24,10 @@ from starlette.middleware.sessions import SessionMiddleware
 from .config import load_settings
 from .core.excel import ExportError
 from .core.money import MasterError, PriceMaster
-from .core.periods import month_from_phrase, shift_month, window_from_phrase
+from .core.periods import default_window, month_from_phrase, shift_month, window_from_phrase
 from .core.reader import ExtractionError, get_reader, load_input, mock_reason
 from .jobs import estimate, invoices, notices
+from .jobs.invoices import LedgerError
 from .schemas import EstimateRequest, InvoiceRequest, NoticeRequest
 from .tenants import Tenant, TenantError, TenantStore
 
@@ -38,6 +39,17 @@ settings = load_settings()
 store = TenantStore(settings.companies_dir)
 if settings.secret_key_is_random:
     log.warning("SECRET_KEY が未設定です。起動のたびにログインし直しになります（.env で設定してください）")
+if not settings.cookie_secure:
+    log.warning("COOKIE_SECURE=false です。インターネットに公開するときは https にして true にしてください")
+
+
+def today() -> date:
+    """「今月」などは会社の時間（既定は日本時間）で決める。"""
+    return datetime.now(settings.timezone).date()
+
+
+def now() -> datetime:
+    return datetime.now(settings.timezone)
 
 app = FastAPI(title="事務まかせ", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(
@@ -79,14 +91,17 @@ class LoginBody(BaseModel):
 
 @app.post("/api/login")
 def login(body: LoginBody, request: Request) -> dict:
+    # 回数は接続元ごとに数える（プロキシの後ろに置くときは、プロキシ側でも回数を制限する）
     ip = request.client.host if request.client else "?"
+    t0 = time.monotonic()
+    for key in [k for k, v in _attempts.items() if not v or t0 - v[-1] > LOGIN_WINDOW]:
+        del _attempts[key]
     q = _attempts[ip]
-    now = time.monotonic()
-    while q and now - q[0] > LOGIN_WINDOW:
+    while q and t0 - q[0] > LOGIN_WINDOW:
         q.popleft()
     if len(q) >= LOGIN_LIMIT:
         raise HTTPException(429, "続けて間違えたため、5分ほど待ってからお試しください。")
-    q.append(now)
+    q.append(t0)
     tenant = store.authenticate(body.company, body.password)
     if tenant is None:
         raise HTTPException(401, "会社コードかパスワードが違います。")
@@ -147,8 +162,8 @@ def me(t: Tenant = Depends(current)) -> dict:
         "samples": samples,
         "master": [{"code": i.code, "name": i.name, "spec": i.spec, "unit": i.unit, "unit_price": str(i.unit_price), "category": i.category}
                    for i in master_of(t).items],
-        "today": date.today().isoformat(),
-        **_month_choices(date.today()),
+        "today": today().isoformat(),
+        **_month_choices(today()),
     }
 
 
@@ -158,7 +173,7 @@ def _month_choices(today: date) -> dict:
         return {"value": f"{y:04d}-{m:02d}", "label": f"{y}年{m}月"}
     past = [label(*shift_month(today.year, today.month, -i)) for i in range(12)]
     future = [label(*shift_month(today.year, today.month, i)) for i in range(24)]
-    start, end = window_from_phrase(None, today)
+    start, end = default_window(today)
     return {"months_past": past, "months_future": future, "notice_default": {"start_month": start.isoformat()[:7], "end_month": end.isoformat()[:7]}}
 
 
@@ -183,7 +198,7 @@ async def _read_upload(file: Optional[UploadFile]) -> tuple[str, Optional[bytes]
 # ---------------------------------------------------------------------------
 @app.post("/api/request")
 async def request_job(text: Optional[str] = Form(None), file: Optional[UploadFile] = File(None), t: Tenant = Depends(current)) -> dict:
-    today = date.today()
+    day = today()
     if file is not None:  # ファイルが付いていれば、注文から見積書を作る
         return {"job": "estimate", "with_file": True}
     if not text or not text.strip():
@@ -197,11 +212,15 @@ async def request_job(text: Optional[str] = Form(None), file: Optional[UploadFil
     if route.job is None:
         return {"job": None}
     out: dict = {"job": route.job}
+    # 期間の言葉が無ければ初期値（請求は今月、案内は来月から3か月）。言葉があるのに分からなければ、選んでもらう
     if route.job == "invoices":
-        out["month"] = month_from_phrase(route.period_phrase, today) or f"{today.year:04d}-{today.month:02d}"
+        month = month_from_phrase(route.period_phrase, day) if route.period_phrase else f"{day.year:04d}-{day.month:02d}"
+        out["month"], out["period_unknown"] = month, month is None
     elif route.job == "notices":
-        start, end = window_from_phrase(route.period_phrase, today)
-        out["start_month"], out["end_month"] = start.isoformat()[:7], end.isoformat()[:7]
+        window = window_from_phrase(route.period_phrase, day)
+        out["period_unknown"] = window is None
+        if window:
+            out["start_month"], out["end_month"] = window[0].isoformat()[:7], window[1].isoformat()[:7]
     return out
 
 
@@ -209,7 +228,10 @@ async def request_job(text: Optional[str] = Form(None), file: Optional[UploadFil
 # 仕事①：見積書
 # ---------------------------------------------------------------------------
 def _estimate_calc(req: EstimateRequest, t: Tenant):
-    tmap = estimate.load_map(t.path("templates", "estimate.map.json"))
+    try:
+        tmap = estimate.load_map(t.path("templates", "estimate.map.json"))
+    except ExportError as e:
+        raise HTTPException(500, str(e)) from e
     return estimate.calculate_estimate(req, master_of(t), tax_rate=tax_rate(t), confidence_threshold=settings.confidence_threshold, max_lines=tmap.rows)
 
 
@@ -252,10 +274,10 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 @app.post("/api/estimate/finish")
 def estimate_finish(req: EstimateRequest, t: Tenant = Depends(current)) -> Response:
     result = _estimate_calc(req, t)
-    now = datetime.now()
+    stamp = now()
     try:
         name, content = estimate.export(result, req.header, t.public_info(), t.path("templates", "estimate.xlsx"),
-                                        estimate.load_map(t.path("templates", "estimate.map.json")), now.date(), now.strftime("Q%Y%m%d-%H%M%S"))
+                                        estimate.load_map(t.path("templates", "estimate.map.json")), stamp.date(), stamp.strftime("Q%Y%m%d-%H%M%S"))
     except ExportError as e:
         return JSONResponse({"detail": str(e)}, status_code=422)
     return _download(name, content, XLSX, result.total)
@@ -269,8 +291,11 @@ def _invoice_batch(req: InvoiceRequest, t: Tenant):
         tmap = invoices.load_map(t.path("templates", "invoice.map.json"))
     except ExportError as e:
         raise HTTPException(500, str(e)) from e
-    return invoices.build(req, invoices.load_customers(t.path("customers.csv")), invoices.load_deliveries(t.path("deliveries.csv")),
-                          master_of(t), tax_rate(t), tmap.rows), tmap
+    try:
+        return invoices.build(req, invoices.load_customers(t.path("customers.csv")), invoices.load_deliveries(t.path("deliveries.csv")),
+                              master_of(t), tax_rate(t), tmap.rows), tmap
+    except LedgerError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @app.post("/api/invoices/check")
@@ -291,7 +316,7 @@ def invoices_finish(req: InvoiceRequest, t: Tenant = Depends(current)) -> Respon
 # ---------------------------------------------------------------------------
 # 仕事③：お客さんへの案内をまとめて
 # ---------------------------------------------------------------------------
-def _notice_batch(req: NoticeRequest, t: Tenant):
+def _notice_batch(req: NoticeRequest, t: Tenant, allow_draft: bool = True):
     reader = reader_of(t)
 
     def drafter(category: str, title: str):
@@ -302,7 +327,8 @@ def _notice_batch(req: NoticeRequest, t: Tenant):
 
     try:
         rules = notices.load_rules(t.path("notice_rules.csv"))
-        return notices.build(req, notices.load_records(t.path("installs.csv")), invoices.load_customers(t.path("customers.csv")), rules, drafter)
+        return notices.build(req, notices.load_records(t.path("installs.csv")), invoices.load_customers(t.path("customers.csv")), rules, drafter,
+                             allow_draft=allow_draft)
     except ValidationError:
         raise
     except ValueError as e:  # 案内の決まりの書き方・期間の指定の誤り
@@ -317,9 +343,9 @@ def notices_check(req: NoticeRequest, t: Tenant = Depends(current)) -> dict:
 
 @app.post("/api/notices/finish")
 def notices_finish(req: NoticeRequest, t: Tenant = Depends(current)) -> Response:
-    batch, _ = _notice_batch(req, t)
+    batch, _ = _notice_batch(req, t, allow_draft=False)  # 仕上げでは下書きし直さない（画面で確かめた本文だけを使う）
     try:
-        name, content, _ = notices.export(batch, t.public_info(), date.today())
+        name, content, _ = notices.export(batch, t.public_info(), today())
     except ExportError as e:
         return JSONResponse({"detail": str(e)}, status_code=422)
     return _download(name, content, "application/zip")

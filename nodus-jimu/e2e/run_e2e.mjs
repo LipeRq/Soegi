@@ -100,6 +100,13 @@ for (const vp of [{ name: '1280x800', width: 1280, height: 800 }, { name: '1024x
   await page.waitForSelector('#askMsg:not([hidden])');
   check((await page.locator('#askMsg').innerText()).includes('分かりませんでした'), `${vp.name}: 分からない頼みごとは案内が出る`);
 
+  // 期間の言葉が分からない頼みごと → 勝手に決めず、選んでもらう
+  await page.fill('#ask', '上半期の請求書をまとめて'); await page.click('#askForm button[type=submit]');
+  await page.waitForSelector('#jobErr:not([hidden])'); await settle(page);
+  check((await page.locator('#jobErr').innerText()).includes('選んでください') && await page.locator('#finishBtn').isDisabled(), `${vp.name}: 分からない期間は選んでもらう`);
+  await shot(page, dir, '03b_period_unknown');
+  await page.click('#back');
+
   // ② 請求書（頼みごとから）
   await page.fill('#ask', '今月の請求書をぜんぶ作って'); await page.click('#askForm button[type=submit]');
   await page.waitForSelector('#invBody tr'); await settle(page);

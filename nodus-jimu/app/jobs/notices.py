@@ -8,7 +8,6 @@
 """
 from __future__ import annotations
 
-import csv
 import io
 import zipfile
 from dataclasses import dataclass
@@ -26,7 +25,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from ..core.excel import ExportError
 from ..core.periods import add_months, month_end, parse_date
 from ..schemas import Issue, LetterResult, NoticeBatch, NoticeRequest, NoticeTarget
-from .invoices import Customer
+from .invoices import Customer, _unique, read_csv
 
 BASES = {"installed_on": "設置日", "last_service_on": "前回点検日", "latest": "設置日か前回点検日の新しい方"}
 MSG = {
@@ -50,16 +49,9 @@ class Rule:
     title: str
 
 
-def _rows(path: Path) -> list[dict]:
-    if not path.is_file():
-        return []
-    with path.open(encoding="utf-8-sig", newline="") as f:
-        return [{k: (v or "").strip() for k, v in r.items()} for r in csv.DictReader(f)]
-
-
 def load_rules(path: Path) -> dict[str, Rule]:
     out = {}
-    for r in _rows(path):
+    for r in read_csv(path, "案内の決まり"):
         if not r.get("category"):
             continue
         months = r.get("interval_months", "")
@@ -71,7 +63,7 @@ def load_rules(path: Path) -> dict[str, Rule]:
 
 
 def load_records(path: Path) -> list[dict]:
-    return [r for r in _rows(path) if r.get("id")]
+    return _unique([r for r in read_csv(path, "設置・契約の記録") if r.get("id")], "id", "設置・契約の記録")
 
 
 def _base_date(rec: dict, rule: Rule, override: Optional[str]) -> Optional[date]:
@@ -91,8 +83,13 @@ def build(
     customers: dict[str, Customer],
     rules: dict[str, Rule],
     drafter: Callable[[str, str], tuple[Optional[str], Optional[str]]],
+    allow_draft: bool = True,
 ) -> tuple[NoticeBatch, list[str]]:
-    """対象の一覧と、種類ごとの本文を作る。drafter は本文の下書き係（担当者の本文が無い種類だけ呼ぶ）。"""
+    """対象の一覧と、種類ごとの本文を作る。
+
+    drafter は本文の下書き係。画面に出す前（allow_draft=True）に、画面から本文が届いていない種類だけ呼ぶ。
+    仕上げのとき（allow_draft=False）は呼ばない：画面で確かめていない本文を出さないため。
+    """
     sy, sm = (int(x) for x in req.start_month.split("-"))
     ey, em = (int(x) for x in req.end_month.split("-"))
     start, end = date(sy, sm, 1), month_end(ey, em)
@@ -148,7 +145,7 @@ def build(
     for cat in dict.fromkeys(t.category for t in targets if not t.excluded):
         rule = rules[cat]
         body = (req.letters.get(cat) or "").strip() or None
-        if body is None and cat not in req.letters:
+        if body is None and cat not in req.letters and allow_draft:
             body, note = drafter(cat, rule.title)
             if note:
                 notes.append(f"{cat}：{note}")

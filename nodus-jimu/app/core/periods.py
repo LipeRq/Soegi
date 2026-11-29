@@ -15,6 +15,13 @@ from typing import Optional
 _KANJI = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10, "十一": 11, "十二": 12}
 
 
+def _relative_month(s: str, today: date) -> Optional[tuple[int, int]]:
+    for words, delta in ((("先々月", "前々月"), -2), (("先月", "前月"), -1), (("今月",), 0), (("再来月",), 2), (("来月",), 1)):
+        if any(w in s for w in words):
+            return shift_month(today.year, today.month, delta)
+    return None
+
+
 def _num(s: str) -> Optional[int]:
     s = unicodedata.normalize("NFKC", s)
     if s.isdigit():
@@ -59,12 +66,8 @@ def month_from_phrase(phrase: Optional[str], today: date) -> Optional[str]:
     if not phrase:
         return None
     s = unicodedata.normalize("NFKC", phrase)
-    if "今月" in s:
-        y, m = today.year, today.month
-    elif "先月" in s or "前月" in s:
-        y, m = shift_month(today.year, today.month, -1)
-    elif "来月" in s:
-        y, m = shift_month(today.year, today.month, 1)
+    if rel := _relative_month(s, today):
+        y, m = rel
     elif mm := re.search(r"(\d{4})年(\d{1,2})月", s):
         y, m = int(mm.group(1)), int(mm.group(2))
     elif mm := re.search(r"(\d{1,2})月", s):
@@ -77,26 +80,38 @@ def month_from_phrase(phrase: Optional[str], today: date) -> Optional[str]:
     return f"{y:04d}-{m:02d}"
 
 
-def window_from_phrase(phrase: Optional[str], today: date) -> tuple[date, date]:
-    """案内を出す対象の期間（はじめの日, 終わりの日）。言葉が無ければ「来月から3か月」。"""
-    s = unicodedata.normalize("NFKC", phrase or "")
+def default_window(today: date) -> tuple[date, date]:
+    """案内の時期の初期値：来月から3か月。"""
+    y, m = shift_month(today.year, today.month, 1)
+    ey, em = shift_month(y, m, 2)
+    return date(y, m, 1), month_end(ey, em)
+
+
+def window_from_phrase(phrase: Optional[str], today: date) -> Optional[tuple[date, date]]:
+    """案内を出す対象の期間（はじめの日, 終わりの日）。
+
+    言葉が無ければ「来月から3か月」。言葉があるのに分からないときは None（勝手に別の期間にしない）。
+    """
+    if not phrase:
+        return default_window(today)
+    s = unicodedata.normalize("NFKC", phrase)
     length = 1
     if mm := re.search(r"から(\d+|[一二三四五六七八九十]+)(?:か月|ヶ月|カ月)", s):
-        length = max(1, min(_num(mm.group(1)) or 1, 12))
-    if "今月" in s:
-        y, m = today.year, today.month
-    elif "来月" in s:
-        y, m = shift_month(today.year, today.month, 1)
+        n = _num(mm.group(1))
+        if n is None or not 1 <= n <= 12:
+            return None
+        length = n
+    if rel := _relative_month(s, today):
+        y, m = rel
     elif mm := re.search(r"(\d{4})年(\d{1,2})月", s):
         y, m = int(mm.group(1)), int(mm.group(2))
     elif mm := re.search(r"(\d{1,2})月", s):
         m = int(mm.group(1))
         y = today.year if m >= today.month else today.year + 1  # 案内はこれからの月に対して出す
     else:
-        y, m = shift_month(today.year, today.month, 1)
-        length = 3
+        return None
     if not 1 <= m <= 12:
-        y, m = shift_month(today.year, today.month, 1)
+        return None
     ey, em = shift_month(y, m, length - 1)
     return date(y, m, 1), month_end(ey, em)
 

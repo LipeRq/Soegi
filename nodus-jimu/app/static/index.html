@@ -237,6 +237,9 @@ function keepFocus(render) {
 
 function later(fn, ms = 300) { clearTimeout(S.timer); S.timer = setTimeout(fn, ms); }
 
+const measure = document.createElement("canvas").getContext("2d");
+function textWidth(text, el) { measure.font = getComputedStyle(el).font; return measure.measureText(text).width; }
+
 async function download(res) {
   const blob = await res.blob();
   const m = (res.headers.get("Content-Disposition") || "").match(/filename\*=UTF-8''([^;]+)/);
@@ -268,8 +271,8 @@ function openJob(job, params = {}) {
   for (const j of Object.keys(TITLES)) show($("#p-" + j), j === job);
   setErr(""); show($("#finishDone"), false);
   if (job === "estimate") Est.open();
-  if (job === "invoices") Inv.open(params.month);
-  if (job === "notices") Nt.open(params.start_month, params.end_month);
+  if (job === "invoices") Inv.open(params.month, params.period_unknown);
+  if (job === "notices") Nt.open(params.start_month, params.end_month, params.period_unknown);
   window.scrollTo(0, 0);
 }
 
@@ -369,7 +372,7 @@ const Est = (() => {
     return `<tr class="row" data-id="${id}">
       <td class="pt-3 text-[var(--sub)]">${i + 1}</td>
       <td class="pt-3 break-all">${src}${l.note ? `<div class="text-xs text-[var(--sub)] mt-1">${esc(l.note)}</div>` : ""}</td>
-      <td><select class="field" data-k="item" data-key="e-${id}-it" aria-label="${i + 1}行目の品目">${options(l.manual ? null : l.master_code, l.manual)}</select>${manual}<div class="sugg mt-1 flex flex-wrap gap-1"></div></td>
+      <td><select class="field" data-k="item" data-key="e-${id}-it" aria-label="${i + 1}行目の品目">${options(l.manual ? null : l.master_code, l.manual)}</select>${manual}<div class="chosen text-xs text-[var(--sub)] mt-1"></div><div class="sugg mt-1 flex flex-wrap gap-1"></div></td>
       <td><input class="field text-right" data-k="quantity" data-key="e-${id}-q" aria-label="${i + 1}行目の数量" inputmode="decimal" value="${esc(l.quantity ?? "")}"></td>
       <td><input class="field text-center" data-k="unit" data-key="e-${id}-u" aria-label="${i + 1}行目の単位" value="${esc(l.unit ?? "")}"></td>
       <td class="num pt-3 money" data-out="price"></td>
@@ -398,6 +401,9 @@ const Est = (() => {
       $('[data-out="price"]', tr).textContent = r.unit_price != null ? fmt(r.unit_price) : "";
       $('[data-out="amount"]', tr).textContent = r.amount != null ? fmt(r.amount) : "";
       $('[data-act="confirm"]', tr).hidden = !f.has("row");
+      const sel = $('[data-k="item"]', tr), label = r.price_source === "master" ? sel.options[sel.selectedIndex]?.text || "" : "";
+      sel.title = label;
+      $(".chosen", tr).textContent = label && textWidth(label, sel) > sel.clientWidth - 36 ? label : "";  // 選択欄で切れるときだけ下に全部書く
       $(".sugg", tr).innerHTML = r.suggestions.length ? `<span class="text-xs text-[var(--sub)] self-center">候補：</span>` + r.suggestions.map((s) => `<button type="button" class="text-sm border border-[var(--line)] rounded px-2 py-1 bg-white" data-pick="${esc(s.code)}">${esc(s.name)} ${esc(s.spec)}</button>`).join("") : "";
       $(`tr[data-msg="${CSS.escape(r.line_id)}"] .issues`).innerHTML = r.issues.map((i) => `<li>${esc(i.message)}${(i.code === "unit_missing" || i.code === "unit_mismatch") && r.master_unit ? `（単価表：${esc(r.master_unit)}）` : ""}</li>`).join("");
     }
@@ -501,13 +507,22 @@ const Inv = (() => {
   let month = null, fixes = {}, addresses = {}, batch = null;
   const body = () => ({ month, fixes: Object.entries(fixes).map(([row_id, f]) => ({ row_id, ...f })), addresses });
 
-  function open(m) {
+  function open(m, unknown) {
     $("#invMonth").innerHTML = S.me.months_past.map((o) => `<option value="${o.value}">${o.label}</option>`).join("");
+    fixes = {}; addresses = {}; batch = null;
+    $("#invBody").innerHTML = ""; $("#orphanBody").innerHTML = ""; show($("#orphanBox"), false); show($("#invBanner"), false); $("#invSummary").textContent = "";
+    if (unknown) {
+      // 頼みごとの期間が分からなかった：勝手に決めず、選んでもらう
+      $("#invMonth").insertAdjacentHTML("afterbegin", `<option value="" class="placeholder" selected>選んでください</option>`);
+      month = null; $("#invMonth").classList.add("need");
+      setErr("期間が分かりませんでした。対象の月を選んでください。");
+      setFinish(false, "請求書を作る", "");
+      return;
+    }
+    $("#invMonth").classList.remove("need");
     month = m || S.me.months_past[0].value;
     if (![...$("#invMonth").options].some((o) => o.value === month)) $("#invMonth").insertAdjacentHTML("afterbegin", `<option value="${esc(month)}">${esc(jpMonth(month + "-01"))}</option>`);
     $("#invMonth").value = month;
-    fixes = {}; addresses = {}; batch = null;
-    $("#invBody").innerHTML = ""; show($("#invBanner"), false); $("#invSummary").textContent = "";
     setFinish(false, "請求書を作る", "");
     check();
   }
@@ -533,7 +548,7 @@ const Inv = (() => {
     const ex = !!(fixes[l.row_id] || {}).exclude;
     return `<tr class="${l.issues.length ? "flag" : ""}">
       <td class="text-sm whitespace-nowrap">${esc(l.date ? (l.date.includes("-") ? md(l.date) : l.date) : "")}<br><span class="text-[var(--sub)]">${esc(l.slip_no ?? "")}</span></td>
-      <td class="text-sm">${withCustomer ? `<span class="text-[var(--sub)]">取引先 ${esc(l.customer_code ?? "")}</span><br>` : ""}${esc(l.name ?? "")}</td>
+      <td class="text-sm">${withCustomer ? `<span class="text-[var(--sub)]">取引先コード ${esc(l.customer_code ?? "")}</span><br>` : ""}${esc(l.name ?? "")}</td>
       <td class="text-sm"><div class="flex flex-wrap items-center gap-2">${fixInput(l, "quantity", "数量")}<span>${esc(l.unit ?? "")}</span>× ${fixInput(l, "unit_price", "単価")}</div></td>
       <td><ul class="issues">${l.issues.map((i) => `<li>${esc(i.message)}</li>`).join("")}</ul></td>
       <td><label class="text-sm flex items-center gap-1"><input type="checkbox" data-exclude="${esc(l.row_id)}" data-key="i-${esc(l.row_id)}-x" ${ex ? "checked" : ""}>外す</label></td>
@@ -576,7 +591,12 @@ const Inv = (() => {
     if (el.dataset.exclude) { (fixes[el.dataset.exclude] ||= {}).exclude = el.checked; later(check, 0); }
   };
   for (const id of ["#invBody", "#orphanBody"]) { $(id).addEventListener("input", onInput); $(id).addEventListener("change", onChange); }
-  $("#invMonth").addEventListener("change", (e) => { if (e.target.value) { month = e.target.value; fixes = {}; addresses = {}; check(); } });
+  $("#invMonth").addEventListener("change", (e) => {
+    if (!e.target.value) return;
+    month = e.target.value; fixes = {}; addresses = {}; setErr(""); e.target.classList.remove("need");
+    $("#invMonth .placeholder")?.remove();
+    check();
+  });
 
   return { open, finish: () => postJSON("/api/invoices/finish", body()) };
 })();
@@ -586,13 +606,21 @@ const Nt = (() => {
   let start = null, end = null, letters = null, exclude = new Set(), dates = {}, addresses = {}, batch = null;
   const body = () => ({ start_month: start, end_month: end, letters: letters || {}, exclude: [...exclude], dates, addresses });
 
-  function open(s, e) {
+  function open(s, e, unknown) {
     // 時期の初期値はサーバーが決める（頼みごとの言葉から、または「来月から3か月」）
     letters = null; exclude = new Set(); dates = {}; addresses = {}; batch = null;
-    $("#ntBody").innerHTML = ""; $("#ntLetters").innerHTML = ""; show($("#ntBanner"), false); $("#ntSummary").textContent = "";
+    $("#ntBody").innerHTML = ""; $("#ntLetters").innerHTML = ""; $("#ntProbBody").innerHTML = ""; show($("#ntProbBox"), false);
+    show($("#ntBanner"), false); $("#ntSummary").textContent = "";
     setFinish(false, "案内を作る", "");
     const opts = S.me.months_future.map((o) => `<option value="${o.value}">${o.label}</option>`).join("");
     $("#ntStart").innerHTML = opts; $("#ntEnd").innerHTML = opts;
+    if (unknown) {
+      for (const sel of ["#ntStart", "#ntEnd"]) { $(sel).insertAdjacentHTML("afterbegin", `<option value="" class="placeholder" selected>選んでください</option>`); $(sel).classList.add("need"); }
+      start = end = null;
+      setErr("時期が分かりませんでした。時期を選んでください。");
+      return;
+    }
+    $("#ntStart").classList.remove("need"); $("#ntEnd").classList.remove("need");
     start = s || S.me.notice_default.start_month; end = e || S.me.notice_default.end_month;
     for (const [sel, v] of [["#ntStart", start], ["#ntEnd", end]]) {
       if (![...$(sel).options].some((o) => o.value === v)) $(sel).insertAdjacentHTML("afterbegin", `<option value="${esc(v)}">${esc(jpMonth(v + "-01"))}</option>`);
@@ -607,7 +635,9 @@ const Nt = (() => {
       const r = await (await postJSON("/api/notices/check", body())).json();
       if (seq !== S.seq) return;
       batch = r;
-      if (letters === null) letters = Object.fromEntries(r.letters.map((l) => [l.category, l.body || ""]));
+      // 画面に出した本文を覚えておき、仕上げにはそれだけを送る（後から増えた種類も含める）
+      letters ||= {};
+      for (const l of r.letters) if (!(l.category in letters)) letters[l.category] = l.body || "";
       keepFocus(render);
     } catch (e) { setErr(e.message); }
     finally { busy(false); }
@@ -627,7 +657,7 @@ const Nt = (() => {
     $("#ntBody").innerHTML = b.targets.map((t) => {
       const addr = t.issues.some((i) => i.code === "address_missing");
       return `<tr class="${t.issues.length ? "flag" : ""}${t.excluded ? " opacity-50" : ""}">
-        <td class="font-semibold">${esc(t.customer_name ?? t.customer_code)}${t.customer_name ? ` <span class="font-normal">${esc(t.honorific)}</span>` : ""}</td>
+        <td class="font-semibold">${t.customer_name ? `${esc(t.customer_name)} <span class="font-normal">${esc(t.honorific)}</span>` : `<span class="font-normal">台帳にない<br>（コード ${esc(t.customer_code)}）</span>`}</td>
         <td class="text-sm">${esc(t.category)}<br><span class="text-[var(--sub)]">${esc(t.item_name ?? "")}</span></td>
         <td class="text-sm">${jpMonth(t.due_date)}</td>
         <td><ul class="issues">${t.issues.map((i) => `<li>${esc(i.message)}</li>`).join("")}</ul>${addr ? `<input class="field need mt-1" data-addr="${esc(t.customer_code)}" data-key="n-a-${esc(t.record_id)}" placeholder="住所" aria-label="住所" value="${esc(addresses[t.customer_code] ?? "")}">` : ""}</td>
@@ -638,7 +668,7 @@ const Nt = (() => {
     $("#ntProbBody").innerHTML = b.problems.map((t) => {
       const needDate = t.issues.some((i) => i.code === "date_missing");
       return `<tr class="${t.issues.length ? "flag" : ""}${t.excluded ? " opacity-50" : ""}">
-        <td class="font-semibold">${esc(t.customer_name ?? t.customer_code)}</td>
+        <td class="font-semibold">${t.customer_name ? esc(t.customer_name) : `<span class="font-normal">台帳にない<br>（コード ${esc(t.customer_code)}）</span>`}</td>
         <td class="text-sm">${esc(t.category)}<br><span class="text-[var(--sub)]">${esc(t.item_name ?? "")}</span></td>
         <td><ul class="issues">${t.issues.map((i) => `<li>${esc(i.message)}${i.code === "date_missing" && t.base_label ? `（${esc(t.base_label)}）` : ""}</li>`).join("")}</ul>${needDate ? `<input class="field need mt-1" style="width:180px" data-date="${esc(t.record_id)}" data-key="n-d-${esc(t.record_id)}" aria-label="基準の日" placeholder="例 2017/1/20" value="${esc(dates[t.record_id] ?? "")}">` : ""}</td>
         <td><label class="text-sm flex items-center gap-1"><input type="checkbox" data-exclude="${esc(t.record_id)}" data-key="n-px-${esc(t.record_id)}" ${t.excluded ? "checked" : ""}>外す</label></td>
@@ -659,7 +689,12 @@ const Nt = (() => {
   };
   for (const id of ["#ntLetters", "#ntBody", "#ntProbBody"]) { $(id).addEventListener("input", onInput); $(id).addEventListener("change", onChange); }
   $("#ntExcludeAll").addEventListener("click", () => { batch.problems.forEach((t) => exclude.add(t.record_id)); later(check, 0); });
-  const onPeriod = () => { if ($("#ntStart").value && $("#ntEnd").value) { start = $("#ntStart").value; end = $("#ntEnd").value; later(check, 0); } };
+  const onPeriod = () => {
+    if (!$("#ntStart").value || !$("#ntEnd").value) return;
+    start = $("#ntStart").value; end = $("#ntEnd").value; setErr("");
+    for (const sel of ["#ntStart", "#ntEnd"]) { $(sel).classList.remove("need"); $(`${sel} .placeholder`)?.remove(); }
+    later(check, 0);
+  };
   $("#ntStart").addEventListener("change", onPeriod); $("#ntEnd").addEventListener("change", onPeriod);
 
   return { open, finish: () => postJSON("/api/notices/finish", body()) };

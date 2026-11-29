@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import email
 import email.policy
 import json
@@ -23,9 +24,6 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ..config import Settings
 from ..schemas import ExtractedItem, ExtractionResult
-
-log = logging.getLogger(__name__)
-
 
 log = logging.getLogger(__name__)
 
@@ -280,9 +278,12 @@ class MockExtractor:
     def extract(self, doc: InputDoc) -> ExtractionResult:
         if doc.kind == "text":
             return finalize(self._from_text(doc.text or ""))
+        # 見本の画像・PDFのときだけ、用意した読み取り結果を返す（ファイルの中身のハッシュが一致するときだけ）
         recorded = self.samples_dir / f"{Path(doc.filename).name}.mock.json"
         if recorded.is_file():
-            return finalize(parse_model_json(recorded.read_text(encoding="utf-8")))
+            raw = json.loads(recorded.read_text(encoding="utf-8"))
+            if raw.get("source_sha256") == hashlib.sha256(doc.data or b"").hexdigest():
+                return finalize(ExtractionResult.model_validate(raw))
         return ExtractionResult(
             unreadable_notes=["見本モードのため、この画像・PDFは読み取れません。設定（.env）で読み取りサービスを使うようにするか、明細を手で入力してください。"]
         )
@@ -461,8 +462,8 @@ _ROUTE_WORDS: list[tuple[JobName, tuple[str, ...]]] = [
     ("estimate", ("見積", "注文", "FAX", "ファックス")),
 ]
 _PERIOD_RE = re.compile(
-    r"(今月|先月|前月|来月|[0-9０-９]{1,4}年[0-9０-９]{1,2}月|[0-9０-９]{1,2}月)(?:分|中)?"
-    r"(?:から[0-9０-９一二三四五六]+(?:か月|ヶ月|カ月))?"
+    r"(先々月|前々月|再来月|今月|先月|前月|来月|[0-9０-９]{1,4}年[0-9０-９]{1,2}月|[0-9０-９一二三四五六七八九十]{1,4}月|月末|年末|年度末|上半期|下半期|去年|昨年|来年)(?:分|中)?"
+    r"(?:から[0-9０-９一二三四五六七八九十]+(?:か月|ヶ月|カ月))?"
 )
 
 

@@ -1,0 +1,302 @@
+[
+  {
+    "file": "請求書_山形中央建設株式会社_C001_202611.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel": {
+      "subtotal": "305316",
+      "tax": "30531",
+      "total": "335847"
+    },
+    "server": {
+      "subtotal": "305316",
+      "tax": "30531",
+      "total": "335847"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)",
+    "image": "請求書_山形中央建設株式会社_C001_202611.png"
+  },
+  {
+    "file": "請求書_株式会社最上精工_C002_202611.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel": {
+      "subtotal": "77122",
+      "tax": "7712",
+      "total": "84834"
+    },
+    "server": {
+      "subtotal": "77122",
+      "tax": "7712",
+      "total": "84834"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)",
+    "image": "請求書_株式会社最上精工_C002_202611.png"
+  },
+  {
+    "file": "請求書_東北ロジ運輸株式会社_C003_202611.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel": {
+      "subtotal": "131400",
+      "tax": "13140",
+      "total": "144540"
+    },
+    "server": {
+      "subtotal": "131400",
+      "tax": "13140",
+      "total": "144540"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)",
+    "image": "請求書_東北ロジ運輸株式会社_C003_202611.png"
+  },
+  {
+    "file": "請求書_有限会社村山電設_C004_202611.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel": {
+      "subtotal": "53800",
+      "tax": "5380",
+      "total": "59180"
+    },
+    "server": {
+      "subtotal": "53800",
+      "tax": "5380",
+      "total": "59180"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)",
+    "image": "請求書_有限会社村山電設_C004_202611.png"
+  },
+  {
+    "file": "請求書_蔵王リフォーム株式会社_C005_202611.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel": {
+      "subtotal": "31180",
+      "tax": "3118",
+      "total": "34298"
+    },
+    "server": {
+      "subtotal": "31180",
+      "tax": "3118",
+      "total": "34298"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)",
+    "image": "請求書_蔵王リフォーム株式会社_C005_202611.png"
+  },
+  {
+    "file": "請求書_寒河江工務店_C006_202611.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel": {
+      "subtotal": "23800",
+      "tax": "2380",
+      "total": "26180"
+    },
+    "server": {
+      "subtotal": "23800",
+      "tax": "2380",
+      "total": "26180"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)",
+    "image": "請求書_寒河江工務店_C006_202611.png"
+  },
+  {
+    "file": "請求一覧_202611.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel_total": "684879",
+    "server_total": "684879",
+    "pages": 1,
+    "size": "841.89 x 595.304 pts (A4)"
+  },
+  {
+    "file": "案内状_20261129.docx",
+    "pass": true,
+    "letters": 8,
+    "pages": 8,
+    "list_rows": 8,
+    "size": "595.304 x 841.89 pts (A4)"
+  },
+  {
+    "file": "1280x800_estimate.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel": {
+      "subtotal": "91800",
+      "tax": "9180",
+      "total": "100980"
+    },
+    "server": {
+      "subtotal": "91800",
+      "tax": "9180",
+      "total": "100980"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)",
+    "image": "1280x800_estimate.png"
+  },
+  {
+    "file": "請求書_山形中央建設株式会社_C001_202611.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel": {
+      "subtotal": "305316",
+      "tax": "30531",
+      "total": "335847"
+    },
+    "server": {
+      "subtotal": "305316",
+      "tax": "30531",
+      "total": "335847"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)",
+    "image": "請求書_山形中央建設株式会社_C001_202611.png"
+  },
+  {
+    "file": "請求書_株式会社最上精工_C002_202611.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel": {
+      "subtotal": "77122",
+      "tax": "7712",
+      "total": "84834"
+    },
+    "server": {
+      "subtotal": "77122",
+      "tax": "7712",
+      "total": "84834"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)",
+    "image": "請求書_株式会社最上精工_C002_202611.png"
+  },
+  {
+    "file": "請求書_東北ロジ運輸株式会社_C003_202611.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel": {
+      "subtotal": "131400",
+      "tax": "13140",
+      "total": "144540"
+    },
+    "server": {
+      "subtotal": "131400",
+      "tax": "13140",
+      "total": "144540"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)",
+    "image": "請求書_東北ロジ運輸株式会社_C003_202611.png"
+  },
+  {
+    "file": "請求書_有限会社村山電設_C004_202611.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel": {
+      "subtotal": "53800",
+      "tax": "5380",
+      "total": "59180"
+    },
+    "server": {
+      "subtotal": "53800",
+      "tax": "5380",
+      "total": "59180"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)",
+    "image": "請求書_有限会社村山電設_C004_202611.png"
+  },
+  {
+    "file": "請求書_蔵王リフォーム株式会社_C005_202611.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel": {
+      "subtotal": "31180",
+      "tax": "3118",
+      "total": "34298"
+    },
+    "server": {
+      "subtotal": "31180",
+      "tax": "3118",
+      "total": "34298"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)",
+    "image": "請求書_蔵王リフォーム株式会社_C005_202611.png"
+  },
+  {
+    "file": "請求書_寒河江工務店_C006_202611.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel": {
+      "subtotal": "23800",
+      "tax": "2380",
+      "total": "26180"
+    },
+    "server": {
+      "subtotal": "23800",
+      "tax": "2380",
+      "total": "26180"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)",
+    "image": "請求書_寒河江工務店_C006_202611.png"
+  },
+  {
+    "file": "請求一覧_202611.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel_total": "684879",
+    "server_total": "684879",
+    "pages": 1,
+    "size": "841.89 x 595.304 pts (A4)"
+  },
+  {
+    "file": "案内状_20261129.docx",
+    "pass": true,
+    "letters": 8,
+    "pages": 8,
+    "list_rows": 8,
+    "size": "595.304 x 841.89 pts (A4)"
+  },
+  {
+    "file": "1024x768_estimate.xlsx",
+    "pass": true,
+    "errors": [],
+    "excel": {
+      "subtotal": "91800",
+      "tax": "9180",
+      "total": "100980"
+    },
+    "server": {
+      "subtotal": "91800",
+      "tax": "9180",
+      "total": "100980"
+    },
+    "line_amounts_match": true,
+    "pages": 1,
+    "size": "595.304 x 841.89 pts (A4)",
+    "image": "1024x768_estimate.png"
+  }
+]

@@ -9,6 +9,7 @@ data/companies/<会社コード>/ に、会社の情報（ログイン用のパ�
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import shutil
 import sys
@@ -23,7 +24,7 @@ sys.path.insert(0, str(BASE))
 from app.tenants import hash_password  # noqa: E402
 
 OUT = BASE / "data" / "companies"
-ESTIMATE_SAMPLES = BASE.parent / "nodus-estimate-converter" / "data" / "samples"
+ASSETS = BASE / "scripts" / "assets"  # 見本の注文（メール・FAX・PDF）と、その見本の読み取り結果
 FONT = "游ゴシック"
 thin = Side(style="thin", color="808080")
 hair = Side(style="hair", color="A6A6A6")
@@ -259,7 +260,7 @@ def setsubi() -> None:
         "password_hash": hash_password("setsubi-demo"),
     }
     (d / "company.json").write_text(json.dumps(company, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    shutil.copy(BASE.parent / "nodus-estimate-converter" / "data" / "price_master.csv", d / "price_master.csv")
+    shutil.copy(ASSETS / "price_master_setsubi.csv", d / "price_master.csv")
     write_csv(d / "customers.csv", ["code", "name", "honorific", "postal", "address", "closing_day", "payment_terms"], [
         ["C001", "山形中央建設株式会社", "御中", "990-0001", "山形県山形市南町2-1-1", "末", "翌月末日 銀行振込"],
         ["C002", "株式会社最上精工", "御中", "994-0001", "山形県天童市高擶1-1-1", "20", "翌月10日 銀行振込"],
@@ -327,9 +328,13 @@ def setsubi() -> None:
         ["R012", "K009", "給湯器", "ガス給湯器 16号", "2017-01-10", "", "ご自宅"],
     ])
     (d / "samples").mkdir()
-    for name in ["mail_01_construction.txt", "mail_02_manufacturing.txt", "fax_01_handwritten.png", "fax_01_handwritten.png.mock.json",
-                 "order_03_printed.pdf", "order_03_printed.pdf.mock.json"]:
-        shutil.copy(ESTIMATE_SAMPLES / name, d / "samples" / name)
+    for name in ["mail_01_construction.txt", "mail_02_manufacturing.txt", "fax_01_handwritten.png", "order_03_printed.pdf"]:
+        shutil.copy(ASSETS / name, d / "samples" / name)
+    # 見本モードの読み取り結果には、元のファイルのハッシュを付ける（同じ名前の別のファイルには使わない）
+    for name in ["fax_01_handwritten.png", "order_03_printed.pdf"]:
+        rec = json.loads((ASSETS / f"{name}.mock.json").read_text(encoding="utf-8"))
+        rec["source_sha256"] = hashlib.sha256((ASSETS / name).read_bytes()).hexdigest()
+        (d / "samples" / f"{name}.mock.json").write_text(json.dumps(rec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (d / "samples" / "index.json").write_text(json.dumps([
         {"file": "mail_01_construction.txt", "label": "注文メール（建設）"},
         {"file": "fax_01_handwritten.png", "label": "注文FAX（手書き）"},
