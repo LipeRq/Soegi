@@ -60,8 +60,7 @@ SCRIPTS = """<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/e
 <script src="api-trial.js"></script>
 <script src="app.js"></script>"""
 HEAD = """<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">"""
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>"""
 
 
 def page() -> str:

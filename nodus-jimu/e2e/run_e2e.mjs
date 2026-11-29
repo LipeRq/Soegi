@@ -101,10 +101,16 @@ async function lineId(page, text) {
 
 await waitServer();
 const browser = await chromium.launch();
+// 文字のフォントは外の配信元から読む。通し確認では読みに行かない（ネットにつながらない所でも同じ結果にする）
+async function newCtx(opts) {
+  const c = await browser.newContext(opts);
+  await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  return c;
+}
 for (const vp of [{ name: '1280x800', width: 1280, height: 800 }, { name: '1024x768', width: 1024, height: 768 }]) {
   const dir = path.join(outDir, vp.name);
   mkdirSync(dir, { recursive: true });
-  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, acceptDownloads: true, locale: 'ja-JP' });
+  const ctx = await newCtx({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, acceptDownloads: true, locale: 'ja-JP' });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -250,7 +256,7 @@ for (const vp of [{ name: '1280x800', width: 1280, height: 800 }, { name: '1024x
   await ctx.close();
 
   // 一般の社員：使えるスキルだけが出る。管理は出ない
-  const ctx2 = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, locale: 'ja-JP' });
+  const ctx2 = await newCtx({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, locale: 'ja-JP' });
   const p2 = await ctx2.newPage();
   await login(p2, 'eigyo', 'setsubi-eigyo');
   check(await p2.locator('#skills button:has-text("請求書チェック")').count() === 0 && await p2.locator('#meBox button:has-text("管理")').count() === 0,
@@ -264,7 +270,7 @@ for (const vp of [{ name: '1280x800', width: 1280, height: 800 }, { name: '1024x
 {
   const dir = path.join(outDir, '390x844');
   mkdirSync(dir, { recursive: true });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'ja-JP' });
+  const ctx = await newCtx({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'ja-JP' });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));

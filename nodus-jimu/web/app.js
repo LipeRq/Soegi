@@ -92,7 +92,7 @@ function renderMe() {
   const m = S.me, box = $("#meBox");
   if (A.mode === "trial") { box.replaceChildren(h("span", {}, "試用版・", h("b", {}, m.company))); return; }
   box.replaceChildren(h("b", {}, m.user.name), h("span", {}, `（${m.user.role_label}）`),
-    m.mock ? h("span", { class: "badge red", title: "AIの鍵が無いため、決まった手順で動いています" }, "見本モード") : null,
+    m.mock ? h("span", { class: "modetag", title: "AIの鍵が無いため、決まった手順で動いています" }, "見本モード") : null,
     h("span", { style: "flex-basis:100%;height:0" }),
     h("button", { type: "button", onclick: openPassword }, "パスワード"),
     m.user.role === "admin" ? h("button", { type: "button", onclick: openAdmin }, "管理") : null,
@@ -107,18 +107,18 @@ function viewHome() {
     oninput: (e) => { c.text = e.target.value; $(".send").disabled = !c.text.trim() && !c.file; },
     onkeydown: (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } } });
   const file = h("input", { type: "file", class: "sr", accept: ".txt,.eml,.png,.jpg,.jpeg,.pdf", onchange: (e) => setFile(e.target.files[0]) });
-  const chipBtn = h("button", { type: "button", class: "chip", "aria-haspopup": "menu", onclick: (e) => { e.stopPropagation(); openSkillMenu(chipBtn); } },
-    `スキル：${chosen ? chosen.name : "おまかせ"}`, h("span", { "aria-hidden": "true" }, "▾"));
+  const chipBtn = h("button", { type: "button", class: "select-btn", id: "skillPick", "aria-haspopup": "menu", onclick: (e) => { e.stopPropagation(); openSkillMenu(chipBtn); } },
+    chosen ? chosen.name : "おまかせ", h("span", { class: "caret", "aria-hidden": "true" }, "▼"));
   const comp = h("div", { class: "composer",
     ondragover: (e) => { e.preventDefault(); comp.classList.add("drag"); }, ondragleave: () => comp.classList.remove("drag"),
     ondrop: (e) => { e.preventDefault(); comp.classList.remove("drag"); setFile(e.dataTransfer.files[0]); } },
     box,
     h("div", { class: "bar" },
       h("label", { class: "attach" }, icon("clip"), "ファイル添付", file),
-      c.file ? h("span", { class: "chip file" }, c.file.name, h("button", { type: "button", class: "x", "aria-label": "外す", onclick: () => { c.file = null; render(); } }, "×")) : null,
-      chipBtn,
-      h("button", { type: "button", class: "send", "aria-label": "送る", disabled: S.routing || (!c.text.trim() && !c.file), onclick: send },
-        S.routing ? h("i", { class: "spin", style: "border-color:rgba(255,255,255,.4);border-top-color:#fff" }) : icon("up"))));
+      c.file ? h("span", { class: "file-tag" }, c.file.name, h("button", { type: "button", class: "x", "aria-label": "外す", onclick: () => { c.file = null; render(); } }, "×")) : null,
+      h("span", { class: "pick" }, h("label", { for: "skillPick" }, "スキル"), chipBtn),
+      h("button", { type: "button", class: "send", disabled: S.routing || (!c.text.trim() && !c.file), onclick: send },
+        S.routing ? [h("i", { class: "spin", style: "border-color:rgba(255,255,255,.35);border-top-color:currentColor" }), "振り分け中"] : ["依頼する", icon("up")])));
   const home = S.skills.filter((s) => s.home).slice(0, 3);
   const cards = (home.length ? home : S.skills.slice(0, 3)).map((s) => h("button", { type: "button", class: "card", onclick: () => openSkill(s, {}) },
     icon(TYPE_ICON[s.type] || "doc", "ic"), h("b", {}, s.name), h("span", { class: "note" }, s.note)));
@@ -126,7 +126,9 @@ function viewHome() {
   if (banner) warn.push(h("div", { class: "notice red" }, banner));
   if (m.usage && m.usage.level !== "ok") warn.push(h("div", { class: "notice red" }, m.usage.level === "over" ? "今月のAIの使用量が上限に達しました。AIを使う仕事は止まっています。" : "今月のAIの使用量が上限に近づいています。"));
   if (m.skill_errors && m.skill_errors.length) warn.push(h("div", { class: "notice red" }, "設定に誤りがあるスキル：", m.skill_errors.join(" ／ ")));
+  const d = new Date(`${m.today}T00:00:00`);
   return h("div", { class: "wrap home" },
+    h("p", { class: "today" }, `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日（${"日月火水木金土"[d.getDay()]}）　${m.company}`),
     h("h1", {}, "今日はどの業務を進めますか？"),
     warn, comp,
     S.homeNote ? h("p", { class: "home-note", role: "alert" }, S.homeNote) : null,
@@ -227,12 +229,11 @@ function persist(job) {
 function viewJob(job) {
   const T = TYPES[job.skill.type];
   return h("div", { class: "wrap wide work" },
-    h("div", { class: "work-head" }, icon(TYPE_ICON[job.skill.type] || "doc"), h("h2", {}, job.skill.name)),
-    h("p", { class: "work-sub" }, job.id ? job.title : job.skill.note),
+    h("div", { class: "work-head" }, h("h2", {}, job.skill.name), h("span", { class: "sub" }, job.id ? job.title : job.skill.note)),
     job.ui.error ? h("div", { class: "notice red", role: "alert" }, job.ui.error) : null,
     T.view(job));
 }
-const steps = (labels, now) => h("div", { class: "steps" }, labels.map((t, i) => h("span", { class: "step" + (i + 1 === now ? " now" : "") }, `${i + 1} ${t}`)));
+const steps = (labels, now) => h("div", { class: "steps", "aria-label": "手順" }, labels.map((t, i) => h("span", { class: "step" + (i + 1 === now ? " now" : ""), "aria-current": i + 1 === now ? "step" : null }, h("b", {}, i + 1), t)));
 const reviewBadge = (n, emptyText) => n ? h("span", { class: "badge red" }, `赤枠 ${n} か所`) : h("span", { class: "badge green" }, emptyText || "赤枠なし");
 function finishBtn(job, label, enabled, onclick) {
   return h("button", { type: "button", class: "btn primary", disabled: !enabled || !!job.ui.busy, onclick }, label);
@@ -442,7 +443,7 @@ const INV = {
         h("select", { class: "f", id: "invMonth", "data-k": "inv-month", style: "width:auto", onchange: (e) => { st.month = e.target.value; st.fixes = []; st.addresses = {}; st.note = null; INV.check(job); } },
           st.month ? null : h("option", { value: "", selected: true, disabled: true }, "（月を選ぶ）"),
           S.me.months_past.map((m) => h("option", { value: m.value, selected: m.value === st.month }, m.label + "分"))),
-        h("span", { class: "small muted" }, "台帳（納品の記録・取引先・単価表）から作ります。AIは使いません。"),
+        h("span", { class: "small muted" }, "台帳から作成（AIは使いません）"),
         job.ui.busy ? busy(job.ui.busy) : null),
       b ? h("div", { class: "totals" },
         h("div", { class: "sum" }, h("span", {}, "請求書 ", h("b", {}, `${billable.length} 社`)), h("span", {}, "合計 ", h("b", {}, yen(b.grand_total))),
@@ -497,7 +498,7 @@ const NT = {
     const active = b ? b.targets.filter((t) => !t.excluded) : [];
     const top = h("section", { class: "panel" },
       h("div", { class: "row" }, h("span", { class: "small muted" }, "目安の時期"), pickM("start_month"), "〜", pickM("end_month"),
-        h("span", { class: "small muted" }, "設置・点検の記録から、時期が来るお客さんを決まった計算で探します。"), job.ui.busy ? busy(job.ui.busy) : null),
+        job.ui.busy ? busy(job.ui.busy) : null),
       b ? h("div", { class: "totals" },
         h("div", { class: "sum" }, h("span", {}, "送る相手 ", h("b", {}, `${active.length} 件`)),
           !active.length && !b.review_count ? h("span", { class: "badge red" }, "送る相手がいません") : reviewBadge(b.review_count)),
@@ -505,7 +506,7 @@ const NT = {
       savedLine(job));
     if (!b) return h("div", {}, st.note ? h("div", { class: "notice red" }, st.note) : null, top);
     const letters = h("section", { class: "panel" }, h("h3", {}, "案内状の本文（種類ごと）"),
-      h("p", { class: "small muted", style: "margin-top:0" }, "宛名・日付・対象・目安の時期は、決まった形で入ります。本文に数字は入れません。"),
+      h("p", { class: "small muted", style: "margin-top:0" }, "宛名・日付・時期は自動で入ります。本文に数字は書きません。"),
       st.notes.map((n) => h("div", { class: "notice red" }, n)),
       b.letters.map((l) => h("div", { class: "letter" },
         h("div", { class: "row", style: "justify-content:space-between" }, h("b", {}, `${l.title}（${l.count} 件）`),
@@ -576,7 +577,7 @@ const QA = {
     return h("div", {},
       h("section", { class: "panel" },
         h("div", { class: "row", style: "flex-wrap:nowrap;align-items:stretch" }, box, h("button", { type: "button", class: "btn primary", style: "min-width:84px", disabled: !!job.ui.busy, onclick: () => QA.ask(job, st.text) }, "聞く")),
-        h("p", { class: "small muted", style: "margin:8px 0 0" }, "答えは会社の資料だけから。根拠の文が資料に本当にあるか、答えの数字が資料と合うかを、プログラムで確かめてから出します。"),
+        h("p", { class: "small muted", style: "margin:8px 0 0" }, "会社の資料だけから答え、根拠を示します。"),
         items));
   },
 };
@@ -622,7 +623,7 @@ const JP = {
         h("section", { class: "panel" }, h("h3", {}, "求人のメモ"),
           h("textarea", { class: "f", "data-k": "jp-memo", rows: 9, value: st.memo, oninput: (e) => { st.memo = e.target.value; },
             placeholder: "例：\n現場スタッフ募集（正社員）\n給与：日給12,000円〜15,000円\n勤務時間：8:00〜17:00\n休日：日曜・祝日、月2回土曜\n勤務地：山形市内の現場\n配管工事の補助作業。未経験でも大丈夫" }),
-          h("p", { class: "small muted", style: "margin:6px 0 0" }, "給与・時間・休日は、メモと会社の資料にあるものだけを使います。書いていない欄は空のままにします。"),
+          h("p", { class: "small muted", style: "margin:6px 0 0" }, "給与・時間・休日は、メモと会社の資料にあるものだけを使います。"),
           h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", class: "btn primary", disabled: !!job.ui.busy, onclick: () => JP.draft(job) }, "下書きを作る"), job.ui.busy ? busy(job.ui.busy) : null)));
     }
     const req = st.request, d = req.draft, iss = (k) => r.issues.filter((i) => i.field === k);
@@ -637,7 +638,7 @@ const JP = {
           h("div", { class: "cols" }, JOB_FIELDS.map(([k, label]) => draftField(job, k, label, d[k], iss(k), {}, set(k), ok(k)))),
           draftField(job, "description", "仕事内容", d.description, iss("description"), { area: true, rows: 5 }, set("description"), ok("description")),
           draftField(job, "appeal", "PRの文", d.appeal, iss("appeal"), { area: true, rows: 3 }, set("appeal"), ok("appeal")),
-          h("div", { class: "totals" }, h("span", { class: "small muted" }, "年齢・性別で応募をしぼる言い方は、言い換えるまで赤枠です。"),
+          h("div", { class: "totals" }, h("span", {}),
             finishBtn(job, "Wordで受け取る", r.complete, () => deliver(job, `/api/skills/${job.skill.id}/finish-job-post`, req))),
           savedLine(job))));
   },
@@ -674,7 +675,7 @@ const RP = {
       h("textarea", { class: "f", "data-k": "rp-inq", rows: r ? 6 : 9, value: st.inquiry, oninput: (e) => { st.inquiry = e.target.value; }, placeholder: "お客様・取引先からのメール文を貼り付け（こちらから送るときは空のまま）" }),
       h("label", { class: "small muted", style: "display:block;margin-top:10px" }, "伝えたいこと（なくてもよい）",
         h("textarea", { class: "f", "data-k": "rp-memo", rows: 2, value: st.memo, oninput: (e) => { st.memo = e.target.value; }, placeholder: "例：新しい納期は12月15日。お詫びを入れる" })),
-      h("p", { class: "small muted", style: "margin:6px 0 0" }, "会社の資料と、ここに書いたことだけを元に書きます。無い約束や数字は赤枠になります。"),
+      h("p", { class: "small muted", style: "margin:6px 0 0" }, "会社の資料と、ここに書いたことだけを元に書きます。"),
       h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", class: "btn primary", disabled: !!job.ui.busy, onclick: () => RP.draft(job) }, r ? "下書きし直す" : "返信を下書き"), job.ui.busy ? busy(job.ui.busy) : null));
     if (!r) return h("div", {}, steps(["問い合わせを入れる", "赤枠を直す", "送る文を受け取る"], 1), inputs);
     const req = st.request, d = req.draft, iss = (k) => r.issues.filter((i) => i.field === k);
@@ -697,7 +698,7 @@ const RP = {
             draftField(job, "body", "本文", d.body, iss("body"), { area: true, rows: 12 }, set("body"), ok("body")),
             r.citations.length ? h("div", {}, h("div", { class: "small muted" }, "根拠にした会社の資料"),
               r.citations.map((c) => h("div", { class: "cite" }, h("div", { class: "where" }, `${c.title} ＞ ${c.heading}`), h("q", {}, c.quote)))) : h("p", { class: "small muted" }, "会社の資料は使っていません。"),
-            h("div", { class: "totals" }, h("span", { class: "small muted" }, "署名（会社名・連絡先）は仕上げで付けます。"),
+            h("div", { class: "totals" }, h("span", { class: "small muted" }, "署名は仕上げで付きます"),
               finishBtn(job, "送る文にする", r.complete, () => RP.finish(job)))),
           out)));
   },
@@ -738,8 +739,7 @@ function viewAdmin() {
     h("div", { style: "flex:1 1 160px" }, name), h("div", { style: "flex:1 1 180px" }, login), h("div", { style: "flex:0 0 110px" }, role), h("button", { class: "btn primary", type: "submit" }, "社員を足す"));
   const u = a.usage;
   return h("div", { class: "wrap wide work" },
-    h("div", { class: "work-head" }, icon("check"), h("h2", {}, "管理")),
-    h("p", { class: "work-sub" }, "社員・使った量・記録"),
+    h("div", { class: "work-head" }, h("h2", {}, "管理"), h("span", { class: "sub" }, "社員・使った量・記録")),
     a.error ? h("div", { class: "notice red", role: "alert" }, a.error) : null,
     a.pw ? h("div", { class: "notice" }, h("div", { class: "pwbox" }, h("span", {}, a.pw.lead), h("code", {}, a.pw.password),
       h("button", { type: "button", class: "btn mini", onclick: () => { a.pw = null; render(); } }, "控えました")),
