@@ -851,8 +851,8 @@ const Adm = (() => {
   async function open() { setErr(""); show($("#admPw"), false); await Promise.all([users(), usage(), logs()]); }
 
   // 仮のパスワードは一度だけ見せる（画面を移る・読み込み直すと、もう見られない）。控えたら消す
-  function showPw(text) {
-    $("#admPwText").textContent = `${text}（ほかの画面に移ると、もう見られません。本人に伝えて、ログイン後に変えてもらってください）`;
+  function showPw(lead, password) {
+    $("#admPwText").innerHTML = `${esc(lead)}<code class="font-mono text-lg font-bold mx-1">${esc(password)}</code>（この画面を離れると見られません。ログイン後に変えてもらってください）`;
     show($("#admPw"), true);
     $("#admPw").scrollIntoView({ block: "center" });
   }
@@ -887,7 +887,7 @@ const Adm = (() => {
     try {
       if (b.dataset.reset) {
         const r = await (await api(`/api/admin/users/${b.dataset.reset}/reset`, { method: "POST" })).json();
-        showPw(`新しい仮のパスワード：${r.password}`);
+        showPw("新しい仮のパスワード：", r.password);
       } else if (b.dataset.active) {
         await postJSON(`/api/admin/users/${b.dataset.active}/active`, { active: b.dataset.to === "1" });
       }
@@ -898,7 +898,7 @@ const Adm = (() => {
     e.preventDefault(); setErr(""); show($("#admPw"), false);
     try {
       const r = await (await postJSON("/api/admin/users", { name: $("#admName").value, login_id: $("#admLogin").value, role: $("#admRole").value })).json();
-      showPw(`${r.user.name}さんを足しました。ログインID：${r.user.login_id}　仮のパスワード：${r.password}`);
+      showPw(`${r.user.name}さんを足しました。ログインID：${r.user.login_id}　仮のパスワード：`, r.password);
       $("#admName").value = ""; $("#admLogin").value = "";
       await Promise.all([users(), logs()]);
     } catch (err) { setErr(err.message); }

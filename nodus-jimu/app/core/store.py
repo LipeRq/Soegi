@@ -74,6 +74,14 @@ class User:
         return {"id": self.id, "login_id": self.login_id, "name": self.name, "role": self.role, "role_label": ROLE_LABELS[self.role], "active": self.active}
 
 
+# 仮のパスワードの文字：見まちがえやすい I l 1 O 0 と記号を使わない（口頭やメモで伝えるため）
+_PW_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+
+
+def temp_password(n: int = 12) -> str:
+    return "".join(secrets.choice(_PW_CHARS) for _ in range(n))
+
+
 class StoreError(ValueError):
     """画面にそのまま出せる日本語のメッセージ。"""
 
@@ -115,7 +123,7 @@ class Store:
             raise StoreError("名前を40文字までで入れてください。")
         if role not in ROLES:
             raise StoreError("役割が正しくありません。")
-        password = password or secrets.token_urlsafe(9)
+        password = password or temp_password()
         if len(password) < 8:
             raise StoreError("パスワードは8文字以上にしてください。")
         with self.connect() as con:
@@ -172,7 +180,7 @@ class Store:
             con.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(new), user_id))
 
     def reset_password(self, user_id: int) -> str:
-        password = secrets.token_urlsafe(9)
+        password = temp_password()
         with self.connect() as con:
             if con.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(password), user_id)).rowcount != 1:
                 raise StoreError("その社員が見つかりません。")

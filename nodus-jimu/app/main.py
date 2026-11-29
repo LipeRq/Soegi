@@ -541,7 +541,8 @@ def ask(sid: str, body: AskBody, ctx: Ctx = Depends(current)) -> dict:
     except ExtractionError as e:
         raise HTTPException(400, str(e)) from e
     ctx.log("qa.ask", s, question=mask_personal_info(body.question)[0], found=result.found,
-            citations=[f"{c['doc_id']}#{c['section_id']}" for c in result.citations], invalid_citations=result.invalid_citations)
+            citations=[f"{c['doc_id']}#{c['section_id']}" for c in result.citations],
+            sources=list(dict.fromkeys(c["title"] for c in result.citations)), invalid_citations=result.invalid_citations)
     return result.public()
 
 
@@ -645,7 +646,7 @@ def _describe(action: str, d: dict) -> str:
     if action in ("admin.user_reset", "login_failed"):
         return f"ログインID {d.get('login_id')}"
     if action == "qa.ask":
-        found = "答えた（出典 " + "、".join(d.get("citations") or []) + "）" if d.get("found") else "資料に見当たらない"
+        found = "答えた（出典 " + "、".join(d.get("sources") or d.get("citations") or []) + "）" if d.get("found") else "資料に見当たらない"
         return f"「{d.get('question', '')}」→ {found}"
     if action == "estimate.read":
         return f"{d.get('file')} を読み取り（{d.get('lines')}行、赤枠 {d.get('review')}）"
