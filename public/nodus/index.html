@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Nodus AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/css/nodus.css">
+<link rel="icon" href="/nodus/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <img src="/nodus/icon.svg" alt="" width="44" height="44">
+      <div><b>Nodus AI</b><span class="badge" id="company">自社専用</span></div>
+    </div>
+    <button type="button" class="new" id="new"><span>＋</span>新しい業務をはじめる</button>
+    <p class="label">社内スキル</p>
+    <nav class="skills" id="skills"></nav>
+    <p class="label">最近の履歴</p>
+    <nav class="history" id="history"></nav>
+    <p class="safe"><i></i>社内データ保護中</p>
+  </aside>
+
+  <main class="main">
+    <div class="scroll" id="scroll">
+      <h1 id="hello">今日はどの業務を進めますか？</h1>
+      <div class="thread" id="thread"></div>
+      <form class="composer" id="form">
+        <textarea id="text" rows="5" placeholder="メール文面やメモを貼り付けるか、ファイルをドロップしてください..."></textarea>
+        <div class="file" id="file" hidden></div>
+        <div class="bar">
+          <label class="attach"><input type="file" id="pick" accept=".txt,.csv,.md,.eml,image/*" hidden><span class="ic" data-icon="clip"></span>ファイル添付</label>
+          <button type="button" class="chip" id="chip"></button>
+          <button type="submit" class="send" id="send" aria-label="送信"><span class="ic" data-icon="up"></span></button>
+        </div>
+      </form>
+      <div class="cards" id="cards"></div>
+      <p class="note">※計算は専用プログラムで行い、最終確認は担当者が実施します。</p>
+    </div>
+  </main>
+</div>
+
+<div class="gate" id="gate" hidden>
+  <form id="gate-form">
+    <img src="/nodus/icon.svg" alt="" width="52" height="52">
+    <b>Nodus AI</b>
+    <input type="password" id="pass" placeholder="パスワード" autocomplete="off" required>
+    <button type="submit">はじめる</button>
+    <p id="gate-err" role="alert"></p>
+  </form>
+</div>
+<script type="module" src="/js/nodus.js"></script>
+</body>
+</html>

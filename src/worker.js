@@ -17,6 +17,7 @@ import { innReply, innFaq, innReview, FREE_MAX, FREE_PER_DAY, REVIEW_FREE_MAX } 
 import { siteChat, CHAT_MAX } from './demos/sitechat.js';
 import { lineWebhook } from './demos/line.js';
 import { inquiry } from './demos/inquiry.js';
+import { nodus } from './demos/nodus.js';
 
 const MB = 1024 * 1024;
 
@@ -30,6 +31,7 @@ const PRIVATE = {
   '/api/monthly-comment': { max: 16384, run: (env, body) => monthlyComment(env, body) },
   '/api/report': { max: 8192, run: (env, body) => report(env, body) },
   '/api/knowledge-own-status': { max: 1024, run: (env) => knowledgeOwnStatus(env) },
+  '/api/nodus': { max: 4 * MB, run: (env, body) => nodus(env, body) },
 };
 const PUBLIC = {
   '/api/inn-reply': { max: 16384, run: (env, body, ip) => innReply(env, body, ip) },

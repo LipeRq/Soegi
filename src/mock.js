@@ -231,7 +231,50 @@ function order(sample) {
   };
 }
 
+
+const NODUS = {
+  submit_nodus_estimate: {
+    customer: 'やまびこスーパー（仮）', subject: '冬のギフトフェア向け', delivery: '12月15日着',
+    items: [
+      { product: 'ラ・フランスジャム 150g', written: 'ラフランスジャム', qty: 600 },
+      { product: 'りんごジャム 150g', written: 'りんごジャム', qty: 400 },
+      { product: 'ギフトセット（ジャム3本）', written: 'ジャム3本のギフト', qty: 120 },
+    ],
+    questions: ['ギフトセットの熨斗（のし）の有無'],
+  },
+  submit_nodus_reply: {
+    subject: 'Re: 送料と賞味期限について',
+    body: '月山商店（仮） 佐藤様\n\nお問い合わせいただき、ありがとうございます。\n\n送料は、ご注文の合計が1万円（税抜）以上で無料、それ未満の場合は全国一律880円です。\nジャムの賞味期限は、製造から1年です。\n発送は、ご注文確定から3営業日以内に行います。\n\nまとめてのご注文の値引きにつきましては、担当者より改めてご連絡いたします。\n\nさくらんぼ食品（仮） お客様窓口',
+    checks: ['まとめ買いの値引きの可否（担当者が判断）'],
+  },
+  submit_nodus_job: {
+    title: '製造スタッフ（ジャムの充填・箱詰め）',
+    catch: '山形の果物を、ジャムにして届ける仕事です。',
+    sections: [
+      { heading: '仕事内容', text: 'ジャムの瓶詰め、ラベル貼り、箱詰め、工場内の清掃。手順書があり、最初は先輩が付いて教えます。' },
+      { heading: '応募資格', text: '未経験歓迎。立ち仕事ができる方。' },
+      { heading: '勤務時間', text: '8:30〜17:30（休憩60分）' },
+      { heading: '給与', text: '【要確認】' },
+      { heading: '休日・休暇', text: '土日祝、夏季休暇、年末年始' },
+      { heading: '勤務地', text: '山形県上山市の本社工場' },
+      { heading: '待遇', text: '社会保険完備、制服貸与、マイカー通勤可' },
+      { heading: '応募方法', text: '【要確認】' },
+    ],
+    questions: ['給与の額', '応募方法（電話・メールなど）'],
+  },
+  submit_nodus_invoice: {
+    issuer: '山形包材（仮）', invoice_no: 'T1234567890123',
+    items: [
+      { name: 'ジャム瓶 150ml', qty: 2000, unit_price: 42, amount: 84000 },
+      { name: '瓶のふた（金）', qty: 2000, unit_price: 12, amount: 26000 },
+      { name: 'ギフト箱（3本用）', qty: 300, unit_price: 95, amount: 28500 },
+    ],
+    subtotal: 138500, tax: 13850, total: 152350,
+  },
+};
+
 export function mockResponse({ tool, userText, sample }) {
+  if (NODUS[tool.name]) return structuredClone(NODUS[tool.name]);
   switch (tool.name) {
     case 'submit_receipt': return receipt();
     case 'submit_timecard': return timecard(sample);
