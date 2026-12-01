@@ -1,0 +1,47 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap">
+<style>
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#F2F1EC;font-family:"Noto Sans JP",sans-serif;color:#1D2828}
+.top{position:absolute;left:0;right:0;top:110px;text-align:center}
+.brand{display:inline-flex;align-items:center;gap:16px;font-size:40px;font-weight:700}
+.brand img{width:64px;height:64px;border-radius:16px}
+.cap{position:absolute;left:60px;right:60px;top:220px;height:320px;text-align:center}
+.cap div{position:absolute;inset:0;opacity:0;transform:translateY(16px);transition:opacity .5s,transform .5s}
+.cap div.on{opacity:1;transform:none}
+.cap b{display:block;font-size:68px;line-height:1.35;font-weight:900;letter-spacing:.02em}
+.cap span{display:block;margin-top:22px;font-size:34px;color:#4E5A5A}
+.cap em{font-style:normal;color:#1E6B6A}
+.frame{position:absolute;left:23px;top:570px;width:1034px;height:1150px;border-radius:26px;overflow:hidden;box-shadow:0 30px 60px -30px rgba(20,40,40,.45),0 0 0 1px rgba(0,0,0,.06);background:#F7F6F2}
+.frame iframe{width:1034px;height:1150px;border:0;display:block}
+.foot{position:absolute;left:0;right:0;bottom:100px;text-align:center;font-size:30px;color:#4E5A5A;transition:opacity .5s}
+.foot b{color:#1E6B6A}
+.out{position:absolute;inset:0;pointer-events:none;background:#1E6B6A;color:#fff;display:grid;place-content:center;justify-items:center;gap:28px;opacity:0;transition:opacity .7s;text-align:center}
+.out.on{opacity:1}
+.out img{width:150px;height:150px;border-radius:34px;box-shadow:0 0 0 6px rgba(255,255,255,.15)}
+.out .n{font-size:88px;font-weight:900;letter-spacing:.02em}
+.out .s{font-size:44px;font-weight:700;line-height:1.5}
+.out .c{margin-top:30px;padding:18px 44px;border-radius:999px;background:#fff;color:#1E6B6A;font-size:40px;font-weight:700}
+.out .f{margin-top:10px;font-size:30px;opacity:.85}
+</style></head><body>
+<div class="top"><span class="brand"><img src="http://127.0.0.1:8789/nodus/icon.svg" alt="">Nodus AI</span></div>
+<div class="cap" id="cap">
+  <div data-s="0"><b>自社専用のAIを、<br>つくりました。</b><span>見積・問い合わせ・社内規程・請求書を、1つの画面で。</span></div>
+  <div data-s="1"><b>見積の依頼メールを<br><em>貼るだけ</em>。</b><span>金額の計算は、専用プログラムで行います。</span></div>
+  <div data-s="2"><b>社内ルールどおりの<br><em>返信</em>を下書き。</b><span>約束できないことは、担当者へ回します。</span></div>
+  <div data-s="3"><b>マニュアルから、<br><em>根拠つき</em>で答える。</b><span>どの資料のどこに書いてあるかも表示。</span></div>
+  <div data-s="4"><b>請求書の<br><em>計算ミス</em>も見つける。</b><span>最終確認は、いつも担当者が行います。</span></div>
+</div>
+<div class="frame"><iframe id="app" src="http://127.0.0.1:8789/nodus/"></iframe></div>
+<div class="foot" id="foot">山形の中小企業向け　<b>Nodus Consulting</b></div>
+<div class="out" id="out">
+  <img src="http://127.0.0.1:8789/nodus/icon.svg" alt="">
+  <div class="n">Nodus AI</div>
+  <div class="s">御社の業務に合わせて、<br>導入します。</div>
+  <div class="c">無料相談　withsoegi.jp</div>
+  <div class="f">Nodus Consulting</div>
+</div>
+<script>
+function scene(n){document.querySelectorAll('#cap div').forEach(d=>d.classList.toggle('on',+d.dataset.s===n))}
+function outro(){document.getElementById('out').classList.add('on')}
+</script>
+</body></html>
