@@ -1,0 +1,191 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap">
+<style>
+:root{--teal:#1E6B6A;--teal2:#175554;--soft:#DDEFEB;--ink:#1B2626;--ink2:#4E5A5A;--bg:#F4F2EC;--red:#D9473B;--redsoft:#FBE7E4;--yel:#FFF3CF}
+*{box-sizing:border-box}
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:var(--bg);font-family:"Noto Sans JP",sans-serif;color:var(--ink)}
+.scene{position:absolute;inset:0;opacity:0}
+.teal{background:var(--teal);color:#fff}
+.abs{position:absolute}
+.prog{position:absolute;left:60px;right:60px;top:52px;height:8px;border-radius:8px;background:rgba(30,107,106,.16);z-index:9}
+.prog i{display:block;height:100%;width:0;border-radius:8px;background:var(--teal)}
+.cap{position:absolute;left:70px;width:840px;top:235px;text-align:center}
+.cap .n{display:inline-grid;place-items:center;width:70px;height:70px;border-radius:50%;background:var(--teal);color:#fff;font-size:40px;font-weight:900}
+.cap b{display:block;margin-top:12px;font-size:64px;line-height:1.28;font-weight:900}
+em{font-style:normal;color:var(--teal);background:linear-gradient(transparent 64%,#BFE3DC 64%)}
+.card{position:absolute;left:70px;width:840px;top:540px;height:780px;border-radius:34px;background:#fff;box-shadow:0 30px 60px -30px rgba(20,40,40,.35),0 0 0 2px #E4E3DC;padding:44px 46px;overflow:hidden}
+.ttl{display:flex;align-items:center;gap:14px;font-size:34px;font-weight:700;color:var(--teal2)}
+.ttl i{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--soft);font-style:normal;font-size:30px}
+.bub{margin-top:22px;padding:18px 24px;border-radius:24px 24px 6px 24px;background:var(--soft);font-size:32px;line-height:1.6;min-height:120px}
+.dots{position:absolute;left:46px;top:370px;font-size:30px;color:var(--ink2);display:flex;gap:10px;align-items:center}
+.dots span{width:14px;height:14px;border-radius:50%;background:var(--teal)}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:30px}
+td{padding:10px 6px;border-bottom:2px solid #EEEDE7}
+td.r{text-align:right;font-variant-numeric:tabular-nums}
+.total{position:absolute;left:46px;right:46px;bottom:70px;display:flex;justify-content:space-between;align-items:baseline;padding:10px 24px;border-radius:20px;border:6px solid transparent}
+.total span{font-size:38px;font-weight:700}
+.total b{font-size:64px;font-weight:900;font-variant-numeric:tabular-nums}
+.chip{position:absolute;padding:14px 30px;border-radius:999px;font-size:40px;font-weight:900;color:#fff;background:var(--teal);box-shadow:0 14px 28px -12px rgba(0,0,0,.4);white-space:nowrap}
+.chip.red{background:var(--red)}
+.note{position:absolute;left:46px;bottom:34px;font-size:28px;color:var(--ink2)}
+.row{display:grid;grid-template-columns:1fr 250px 160px 60px;align-items:center;padding:18px 14px;border-radius:14px;font-size:32px;margin-top:6px}
+.row .r{text-align:right;font-variant-numeric:tabular-nums}
+.row .m{text-align:center;font-weight:900;font-size:36px}
+.row.bad{background:var(--redsoft)}
+.eq{margin-top:22px;padding:22px 26px;border-radius:18px;background:var(--redsoft);color:var(--red);font-size:34px;font-weight:700;line-height:1.5}
+.ans{margin-top:22px;padding:24px 28px;border-radius:22px;background:#F5F4EF;font-size:33px;line-height:1.7}
+.ans div{opacity:0}
+.cite{margin-top:20px;padding:20px 26px;border-left:8px solid var(--teal);border-radius:0 18px 18px 0;background:#EEF6F4;font-size:29px;line-height:1.5}
+.cite b{display:block;color:var(--teal2)}
+.warn{margin-top:18px;padding:18px 24px;border-radius:16px;background:var(--redsoft);color:var(--red);font-size:30px;font-weight:700}
+.sub{margin-top:22px;font-size:32px;font-weight:700}
+.body{margin-top:16px;padding:24px 28px;border-radius:20px;background:#F5F4EF;font-size:33px;line-height:1.7;min-height:330px;white-space:pre-wrap}
+.yel{margin-top:22px;padding:22px 26px;border-radius:18px;background:var(--yel);font-size:34px;font-weight:700;border:5px solid #F2B33D}
+.pill{position:absolute;left:50%;padding:22px 46px;border-radius:999px;background:#fff;box-shadow:0 0 0 3px #E2E0D8;font-size:56px;font-weight:700;white-space:nowrap}
+.big{position:absolute;left:0;right:0;text-align:center;font-size:132px;font-weight:900;line-height:1.1}
+.strike{position:absolute;display:block;height:22px;margin-top:-11px;border-radius:12px;background:var(--red);transform-origin:left center}
+.logo{position:absolute;left:50%;width:200px;height:200px;margin-left:-100px;border-radius:48px;background:#fff;display:grid;place-items:center}
+.logo svg{width:130px;height:130px}
+.word{position:absolute;left:0;right:0;text-align:center;font-weight:900}
+.grid{position:absolute;left:70px;width:840px;top:760px;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.grid div{padding:30px 16px;border-radius:26px;background:#fff;box-shadow:0 0 0 3px #E2E0D8;font-size:38px;white-space:nowrap;font-weight:700;text-align:center}
+.grid div:last-child{grid-column:1/-1}
+.btn{position:absolute;left:50%;padding:28px 70px;border-radius:999px;background:#fff;color:var(--teal);font-size:62px;font-weight:900;white-space:nowrap}
+</style></head><body>
+<div class="prog"><i id="bar"></i></div>
+
+<section class="scene" id="s1">
+  <div class="pill" id="p1">📄 見積書づくり</div>
+  <div class="pill" id="p2">🧾 請求書チェック</div>
+  <div class="pill" id="p3">✉️ 問い合わせ返信</div>
+  <div class="big" id="slam"><span style="position:relative;display:inline-block">まだ、手作業？<i class="strike" id="strike" style="left:-14px;right:-14px;top:50%"></i></span></div>
+</section>
+
+<section class="scene teal" id="s2">
+  <div class="logo" id="logo2"><svg viewBox="0 0 64 64"><path id="npath" d="M18 50 L26 14 L38 40 L46 14" fill="none" stroke="#1E6B6A" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg></div>
+  <div class="word" id="w2a" style="top:860px;font-size:140px">Nodus AI</div>
+  <div class="word" id="w2b" style="top:1060px;font-size:58px;font-weight:700">会社の業務を、AIが下書き。</div>
+</section>
+
+<section class="scene" id="s3">
+  <div class="cap"><span class="n">1</span><b>見積メールを<br><em>貼るだけ</em></b></div>
+  <div class="card">
+    <div class="ttl"><i>📄</i>見積書の下書き</div>
+    <div class="bub" id="mail"></div>
+    <div class="dots" id="dots3"><span></span><span></span><span></span>下書きをつくっています</div>
+    <table id="tbl"><tr><td>ラ・フランスジャム</td><td class="r">600個</td><td class="r">258,000</td></tr><tr><td>りんごジャム</td><td class="r">400個</td><td class="r">152,000</td></tr><tr><td>ギフトセット</td><td class="r">120箱</td><td class="r">192,000</td></tr></table>
+    <div class="total" id="tot"><span>合計（税込）</span><b id="totn">0円</b></div>
+    <div class="note" id="note3">※金額の計算は、専用プログラムで行います</div>
+  </div>
+  <div class="chip" id="chip3" style="left:560px;top:505px">⏱ 数秒で下書き</div>
+</section>
+
+<section class="scene" id="s4">
+  <div class="cap"><span class="n">2</span><b>請求書の<br><em>計算ミス</em>を見つける</b></div>
+  <div class="card">
+    <div class="ttl"><i>🧾</i>山形包材（仮）11月分</div>
+    <div class="row" style="margin-top:26px;color:var(--ink2);font-size:26px"><span>品名</span><span class="r">数量 × 単価</span><span class="r">金額</span><span></span></div>
+    <div class="row" id="r1"><span>ジャム瓶</span><span class="r">2,000 × 42</span><span class="r">84,000</span><span class="m" style="color:#2E7652">✓</span></div>
+    <div class="row" id="r2"><span>瓶のふた</span><span class="r">2,000 × 12</span><span class="r">26,000</span><span class="m" style="color:var(--red)">！</span></div>
+    <div class="row" id="r3"><span>ギフト箱</span><span class="r">300 × 95</span><span class="r">28,500</span><span class="m" style="color:#2E7652">✓</span></div>
+    <div class="eq" id="eq">2,000 × 12 ＝ 24,000円<br>記載は 26,000円（2,000円多い）</div>
+  </div>
+  <div class="chip red" id="chip4" style="left:360px;top:1225px">計算ミス発見！</div>
+</section>
+
+<section class="scene" id="s5">
+  <div class="cap"><span class="n">3</span><b>マニュアルから<br><em>根拠つき</em>で即答</b></div>
+  <div class="card">
+    <div class="ttl"><i>📘</i>社内規程を検索</div>
+    <div class="bub" id="q5" style="min-height:0">充填機でE-07が出た！どうする？</div>
+    <div class="ans" id="ans5"><div>1. 赤い停止ボタンを押す</div><div>2. 電源を切る</div><div>3. 耐熱手袋を着ける</div><div>4. ノズルを外し、60℃以上のお湯で洗う</div></div>
+    <div class="cite" id="cite5"><b>根拠：充填機エラー表（FL-200型）</b>E-07 ノズルのつまり</div>
+    <div class="warn" id="warn5">⚠ 安全に関わること。必ずリーダーに確認</div>
+  </div>
+</section>
+
+<section class="scene" id="s6">
+  <div class="cap"><span class="n">4</span><b>問い合わせ返信も<br><em>社内ルールどおり</em></b></div>
+  <div class="card">
+    <div class="ttl"><i>✉️</i>問い合わせ返信</div>
+    <div class="sub">Re: 送料と賞味期限について</div>
+    <div class="body" id="body6"></div>
+    <div class="yel" id="yel6">！ まとめ買いの値引き → 担当者が判断</div>
+  </div>
+  <div class="chip" id="chip6" style="left:300px;top:1180px">勝手な約束はしない</div>
+</section>
+
+<section class="scene" id="s7">
+  <div class="word" id="w7" style="top:420px;font-size:96px;line-height:1.3">ぜんぶ、<br><em>1つの画面</em>で。</div>
+  <div class="grid"><div>📄 見積書</div><div>🧾 請求書チェック</div><div>📘 社内規程</div><div>✉️ 問い合わせ返信</div><div>👥 求人原稿</div></div>
+</section>
+
+<section class="scene teal" id="s8">
+  <div class="logo" id="logo8" style="top:330px"><svg viewBox="0 0 64 64"><path d="M18 50 L26 14 L38 40 L46 14" fill="none" stroke="#1E6B6A" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="word" id="w8a" style="top:580px;font-size:130px">Nodus AI</div>
+  <div class="word" id="w8b" style="top:780px;font-size:66px;line-height:1.45">あなたの会社専用に、<br>つくります。</div>
+  <div class="word" id="w8c" style="top:1000px;font-size:40px;font-weight:700;color:#BFE9E3">山形の中小企業向け｜お試し導入 5万円から</div>
+  <div class="btn" id="btn8" style="top:1100px">無料相談 受付中</div>
+  <div class="word" id="w8d" style="top:1270px;font-size:36px;font-weight:700;opacity:.9">プロフィールのリンクから ／ Nodus Consulting</div>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+const C=(x)=>Math.max(0,Math.min(1,x));
+const E=(t)=>1-Math.pow(1-t,3);
+const back=(t)=>{const c=1.7;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
+const P=(t,a,b)=>C((t-a)/(b-a));
+const TOTAL=31;
+const SC=[['s1',0,3.0],['s2',3.0,5.6],['s3',5.6,11.2],['s4',11.2,16.4],['s5',16.4,21.0],['s6',21.0,25.0],['s7',25.0,27.3],['s8',27.3,31.5]];
+function pop(el,t,a,dur=.35,from=.6){const p=P(t,a,a+dur);el.style.opacity=p>0?1:0;el.style.transform=(el.dataset.base||'')+` scale(${from+(1-from)*back(p)})`}
+function rise(el,t,a,dur=.35,dy=40){const p=E(P(t,a,a+dur));el.style.opacity=p;el.style.transform=`translateY(${(1-p)*dy}px)`}
+function type(el,t,a,text,cps){const n=Math.floor(Math.max(0,t-a)*cps);el.textContent=text.slice(0,n)}
+const MAIL='やまびこスーパーの田中です。ラフランスジャム600個、りんごジャム400個、ギフト120箱の見積をお願いします。';
+const BODY='お問い合わせありがとうございます。\n送料は、1万円（税抜）以上で無料、それ未満は全国一律880円です。\nジャムの賞味期限は、製造から1年です。';
+['p1','p2','p3'].forEach((id,i)=>{const e=$(id);e.dataset.base=`translateX(-50%)`;e.style.top=(520+i*165)+'px'});
+$('btn8').dataset.base='translateX(-50%)';
+function seek(t){
+  $('bar').style.width=(C(t/TOTAL)*100)+'%';
+  for(const [id,a,b] of SC){const s=$(id);const pin=E(P(t,a,a+.22)),pout=E(P(t,b-.18,b));
+    s.style.opacity=(t>=a&&t<b)?1:0; s.style.transform=`translateX(${(1-pin)*1080-pout*1080}px)`; if(id==='s1') s.style.transform=`translateX(${-pout*1080}px)`}
+  // s1
+  pop($('p1'),t,.15);pop($('p2'),t,.5);pop($('p3'),t,.85);
+  {const p=P(t,1.35,1.6);const s=$('slam');s.style.top='1080px';s.style.opacity=p>0?1:0;s.style.transform=`scale(${1.8-0.8*E(p)})`;
+   if(t>1.6&&t<1.9){const k=Math.sin((t-1.6)*60)*10*(1-(t-1.6)/.3);s.style.transform+=` translateX(${k}px)`}}
+  {const st=$('strike');st.style.transform=`rotate(-3deg) scaleX(${E(P(t,2.05,2.35))})`}
+  // s2
+  pop($('logo2'),t,3.2,.4);$('logo2').style.top='520px';
+  $('npath').setAttribute('stroke-dashoffset',1-E(P(t,3.45,4.0)));
+  rise($('w2a'),t,3.9,.4);rise($('w2b'),t,4.3,.4);
+  // s3
+  type($('mail'),t,6.1,MAIL,55);
+  {const d=$('dots3');d.style.opacity=(t>7.6&&t<8.3)?1:0;d.querySelectorAll('span').forEach((s,i)=>s.style.opacity=.3+.7*Math.abs(Math.sin((t-i*.15)*6)))}
+  [...$('tbl').rows].forEach((r,i)=>{const p=E(P(t,8.3+i*.15,8.6+i*.15));r.style.opacity=p;r.style.transform=`translateX(${(1-p)*80}px)`});
+  {const p=P(t,8.8,9.6);$('tot').style.opacity=t>8.8?1:0;$('totn').textContent=Math.round(650160*E(p)).toLocaleString('ja-JP')+'円';
+   $('tot').style.borderColor=t>9.7?'var(--red)':'transparent';$('tot').style.background=t>9.7?'#FFF8F7':'transparent'}
+  rise($('note3'),t,9.7,.3,20);pop($('chip3'),t,9.9,.35);
+  // s4
+  ['r1','r2','r3'].forEach((id,i)=>rise($(id),t,11.6+i*.45,.3,30));
+  {const r=$('r2');r.classList.toggle('bad',t>13.3);if(t>13.3&&t<13.8){r.style.transform=`translateX(${Math.sin((t-13.3)*70)*12*(1-(t-13.3)/.5)}px)`}}
+  ['r1','r3'].forEach((id,i)=>{const m=$(id).querySelector('.m');m.style.opacity=t>(11.9+i*.9)?1:0});
+  $('r2').querySelector('.m').style.opacity=t>13.3?1:0;
+  rise($('eq'),t,13.7,.35);pop($('chip4'),t,14.1,.35,.4);$('chip4').dataset.base='rotate(-7deg)';
+  // s5
+  rise($('q5'),t,16.8,.3);
+  [...$('ans5').children].forEach((d,i)=>{const p=E(P(t,17.4+i*.35,17.7+i*.35));d.style.opacity=p;d.style.transform=`translateX(${(1-p)*40}px)`});
+  $('ans5').style.opacity=t>17.3?1:0;
+  rise($('cite5'),t,19.0,.35);{const c=$('cite5');c.style.boxShadow=t>19.4?'0 0 0 6px #F0C9C4':'none'}
+  rise($('warn5'),t,19.7,.3);
+  // s6
+  type($('body6'),t,21.5,BODY,48);
+  rise($('yel6'),t,23.2,.35);pop($('chip6'),t,23.6,.35,.4);$('chip6').dataset.base='rotate(-5deg)';
+  // s7
+  rise($('w7'),t,25.15,.35);
+  document.querySelectorAll('.grid div').forEach((d,i)=>pop(d,t,25.5+i*.18,.32,.5));
+  // s8
+  pop($('logo8'),t,27.5,.4);rise($('w8a'),t,27.8,.4);rise($('w8b'),t,28.1,.4);rise($('w8c'),t,28.45,.35,20);
+  {const p=P(t,28.7,29.05);const b=$('btn8');b.style.opacity=p>0?1:0;const pulse=t>29.1?1+.05*Math.sin((t-29.1)*6):back(p)*.4+.6;b.style.transform=`translateX(-50%) scale(${pulse})`}
+  rise($('w8d'),t,29.0,.35,20);
+}
+window.seek=seek; seek(0);
+</script></body></html>
