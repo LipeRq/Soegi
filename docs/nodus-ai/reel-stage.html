@@ -1,0 +1,93 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap">
+<style>
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#F2F1EC;font-family:"Noto Sans JP",sans-serif;color:#1D2828}
+.prog{position:absolute;left:40px;right:40px;top:40px;height:8px;border-radius:9px;background:rgba(30,107,106,.15);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:#1E6B6A;border-radius:9px}
+.cap{position:absolute;left:50px;right:50px;top:200px;height:330px}
+.cap>div{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;text-align:center;opacity:0;transform:translateY(30px) scale(.96);transition:opacity .35s,transform .45s cubic-bezier(.2,1.4,.4,1)}
+.cap>div.on{opacity:1;transform:none}
+.cap .num{display:inline-grid;color:#fff;margin-top:0;place-items:center;width:64px;height:64px;border-radius:50%;background:#1E6B6A;color:#fff;font-size:36px;font-weight:900;margin-bottom:14px}
+.cap b{font-size:76px;line-height:1.3;font-weight:900;letter-spacing:.01em}
+.cap span{margin-top:16px;font-size:38px;font-weight:700;color:#4E5A5A}
+em{font-style:normal;color:#1E6B6A;background:linear-gradient(transparent 62%,#BFE3DC 62%)}
+.view{position:absolute;left:40px;top:560px;width:1000px;height:920px;border-radius:30px;overflow:hidden;box-shadow:0 40px 70px -35px rgba(20,40,40,.5),0 0 0 2px rgba(0,0,0,.05);background:#F7F6F2}
+.cam{position:absolute;left:0;top:0;transform-origin:0 0;transition:transform .9s cubic-bezier(.65,0,.25,1)}
+.cam iframe{width:1100px;height:1012px;border:0;display:block}
+.ring{position:absolute;border:6px solid #E2463B;border-radius:18px;opacity:0;transition:opacity .3s;box-shadow:0 0 0 9999px rgba(20,30,30,.28);pointer-events:none}
+.ring.on{opacity:1}
+.stamp{position:absolute;padding:14px 34px;border-radius:16px;background:#E2463B;color:#fff;font-size:56px;font-weight:900;transform:rotate(-8deg) scale(0);transition:transform .35s cubic-bezier(.2,1.6,.4,1);white-space:nowrap;box-shadow:0 16px 30px -12px rgba(150,20,20,.6)}
+.stamp.on{transform:rotate(-8deg) scale(1)}
+.stamp.teal{background:#1E6B6A;box-shadow:0 16px 30px -12px rgba(20,80,80,.6)}
+.paste{position:absolute;left:120px;top:780px;padding:12px 26px;border-radius:999px;background:#1D2828;color:#fff;font-size:34px;font-weight:700;opacity:0;transform:scale(.6);transition:all .25s}
+.paste.on{opacity:1;transform:none}
+.full{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;text-align:center;gap:20px;opacity:0;transition:opacity .45s;pointer-events:none}
+.full.on{opacity:1}
+#hook{background:#F2F1EC}
+#hook .q{font-size:62px;font-weight:700;color:#4E5A5A;line-height:1.5}
+#hook .big{font-size:150px;font-weight:900;line-height:1.15;color:#1D2828;transition:transform .3s}
+#hook .big.shake{animation:shake .5s}
+@keyframes shake{20%{transform:translateX(-14px) rotate(-2deg)}40%{transform:translateX(12px) rotate(2deg)}60%{transform:translateX(-8px)}80%{transform:translateX(6px)}}
+#hook .a{font-size:96px;font-weight:900;color:#1E6B6A;opacity:0;transform:scale(.7);transition:all .4s cubic-bezier(.2,1.5,.4,1)}
+#hook .a.on{opacity:1;transform:none}
+#hook .x{position:relative;display:inline-block}
+#hook .x::after{content:"";position:absolute;left:-10px;right:-10px;top:52%;height:16px;background:#E2463B;border-radius:9px;transform:scaleX(0);transform-origin:left;transition:transform .35s}
+#hook .x.cut::after{transform:scaleX(1)}
+#all{background:#F2F1EC}
+#all .t{font-size:84px;font-weight:900;line-height:1.35}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:30px 0}
+.chips div{padding:26px 34px;border-radius:24px;background:#fff;border:2px solid #DCDDD6;font-size:46px;font-weight:700;opacity:0;transform:translateY(40px) scale(.8);transition:all .4s cubic-bezier(.2,1.5,.4,1)}
+.chips div.on{opacity:1;transform:none}
+.chips div:last-child{grid-column:1/-1;justify-self:center}
+#cta{background:#1E6B6A;color:#fff}
+#cta img{width:170px;height:170px;border-radius:40px;box-shadow:0 0 0 8px rgba(255,255,255,.18)}
+#cta .n{font-size:110px;font-weight:900}
+#cta .s{font-size:60px;font-weight:900;line-height:1.45}
+#cta .s small{display:block;font-size:40px;font-weight:700;opacity:.85}
+#cta .c{margin-top:24px;padding:24px 56px;border-radius:999px;background:#fff;color:#1E6B6A;font-size:52px;font-weight:900;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.06)}}
+#cta .f{font-size:36px;opacity:.85}
+</style></head><body>
+<div class="prog"><i id="bar"></i></div>
+<div class="cap" id="cap">
+  <div data-s="1"><span class="num">1</span><b>見積の依頼メールを<br><em>貼るだけ</em></b></div>
+  <div data-s="1b"><b>単価・消費税・合計まで<br><em>自動で計算</em></b><span>計算は専用プログラム。AIは読むだけ</span></div>
+  <div data-s="2"><span class="num">2</span><b>請求書の<br><em>計算ミス</em>を見つける</b></div>
+  <div data-s="3"><span class="num">3</span><b>「E-07が出た！」<br>マニュアルから<em>即答</em></b></div>
+  <div data-s="3b"><b>どの資料の<br><em>どこに書いてあるか</em>も</b></div>
+  <div data-s="4"><span class="num">4</span><b>問い合わせ返信も<br><em>社内ルールどおり</em></b></div>
+</div>
+<div class="view" id="view"><div class="cam" id="cam"><iframe id="app" src="http://127.0.0.1:8789/nodus/"></iframe></div><div class="ring" id="ring"></div></div>
+<div class="paste" id="paste">⌘V 貼り付け</div>
+<div class="stamp" id="stamp"></div>
+<div class="full on" id="hook">
+  <div class="q">見積書、請求書チェック、<br>問い合わせの返信…</div>
+  <div class="big" id="big"><span class="x" id="x">まだ手作業？</span></div>
+  <div class="a" id="ans">→ 数秒で下書き。</div>
+</div>
+<div class="full" id="all">
+  <div class="t">ぜんぶ、<br><em>1つの画面</em>で。</div>
+  <div class="chips"><div>📄 見積書</div><div>✅ 請求書チェック</div><div>📘 社内規程</div><div>✉️ 問い合わせ返信</div><div>👥 求人原稿</div></div>
+</div>
+<div class="full" id="cta">
+  <img src="http://127.0.0.1:8789/nodus/icon.svg" alt="">
+  <div class="n">Nodus AI</div>
+  <div class="s">あなたの会社専用に<br>つくります<small>山形の中小企業向け</small></div>
+  <div class="c">無料相談 受付中</div>
+  <div class="f">プロフィールのリンクから ／ Nodus Consulting</div>
+</div>
+<script>
+const S0=1000/1100;
+const $=id=>document.getElementById(id);
+function cap(s){document.querySelectorAll('#cap>div').forEach(d=>d.classList.toggle('on',d.dataset.s===s))}
+function camSet(S,X,Y){$('cam').style.transform=`translate(${X}px,${Y}px) scale(${S})`; window._cam={S,X,Y};}
+function camReset(){camSet(S0,0,0)}
+function focus(r,zoom,cy){const S=Math.min(S0*zoom,940/r.w); const cx=r.x+r.w/2, c2=r.y+r.h/2; let X=500-cx*S, Y=(cy??460)-c2*S; X=Math.min(0,Math.max(1000-1100*S,X)); Y=Math.min(0,Math.max(920-1012*S,Y)); camSet(S,X,Y);}
+function ring(r,pad=10){const {S,X,Y}=window._cam; const g=$('ring'); g.style.left=(X+r.x*S-pad)+'px'; g.style.top=(Y+r.y*S-pad)+'px'; g.style.width=(r.w*S+2*pad)+'px'; g.style.height=(r.h*S+2*pad)+'px'; g.classList.add('on');}
+function ringOff(){$('ring').classList.remove('on')}
+function stamp(t,x,y,teal){const s=$('stamp'); s.textContent=t; s.style.left=x+'px'; s.style.top=y+'px'; s.classList.toggle('teal',!!teal); s.classList.add('on')}
+function stampOff(){$('stamp').classList.remove('on')}
+function show(id,on){$(id).classList.toggle('on',on)}
+camReset();
+let t0=null,TOTAL=1; function bar(total){TOTAL=total;t0=performance.now();(function f(){$('bar').style.width=Math.min(100,(performance.now()-t0)/TOTAL/10)+'%';requestAnimationFrame(f)})()}
+</script></body></html>
