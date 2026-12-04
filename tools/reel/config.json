@@ -1,0 +1,24 @@
+{
+  "input_dir": "input",
+  "output": "out/reel.mp4",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "transition": { "type": "slideleft", "duration": 0.18 },
+  "cuts": [
+    { "duration": 3.0, "zoom": [1.00, 1.06], "focus": [0.50, 0.50], "sfx": "whoosh", "sfx_at": 0.00 },
+    { "duration": 6.0, "zoom": [1.00, 1.06], "focus": [0.50, 0.66], "sfx": "chime",  "sfx_at": 0.90 },
+    { "duration": 6.0, "zoom": [1.00, 1.06], "focus": [0.50, 0.60], "sfx": "alert",  "sfx_at": 0.90 },
+    { "duration": 6.0, "zoom": [1.00, 1.06], "focus": [0.50, 0.70], "sfx": "chime",  "sfx_at": 0.90 },
+    { "duration": 4.5, "zoom": [1.00, 1.05], "focus": [0.50, 0.55], "sfx": "pop",    "sfx_at": 0.10 }
+  ],
+  "audio": {
+    "sample_rate": 48000,
+    "bpm": 84,
+    "bgm_db": -18,
+    "sfx_db": -6,
+    "fade_out": 1.5,
+    "loudness_lufs": -14,
+    "bitrate": "192k"
+  }
+}
