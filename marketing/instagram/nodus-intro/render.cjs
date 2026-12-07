@@ -8,7 +8,7 @@ const DIR = __dirname, FPS = 30;
 const server = http.createServer((req, res) => {
   const p = path.join(DIR, decodeURIComponent(req.url.split("?")[0]));
   if (!p.startsWith(DIR) || !fs.existsSync(p)) { res.writeHead(404); return res.end(); }
-  res.writeHead(200, { "content-type": p.endsWith(".svg") ? "image/svg+xml" : "text/html; charset=utf-8" });
+  res.writeHead(200, { "content-type": p.endsWith(".svg") ? "image/svg+xml" : p.endsWith(".png") ? "image/png" : "text/html; charset=utf-8" });
   fs.createReadStream(p).pipe(res);
 }).listen(0);
 (async () => {
@@ -18,8 +18,9 @@ const server = http.createServer((req, res) => {
   const page = await (await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1, ignoreHTTPSErrors: true })).newPage();
   await page.goto(`http://127.0.0.1:${port}/video.html`);
   await page.waitForFunction(() => window.ready === true);
+  await page.evaluate(() => { for (let t = 0; t < window.DURATION; t += 1) window.render(t); });   // 全部の文字を一度描いて、書体を読ませる
   await page.evaluate(() => document.fonts.ready);
-  const ok = await page.evaluate(() => ["Shippori Mincho B1", "Zen Kaku Gothic New", "Cormorant Garamond"].map((f) => document.fonts.check(`40px "${f}"`)));
+  const ok = await page.evaluate(() => ["Noto Sans JP"].map((f) => document.fonts.check(`40px "${f}"`, "見積")));
   console.log("fonts loaded:", ok.join(" "));
   const stage = await page.$("#stage");
   const shot = async (t, type = "png") => { await page.evaluate((x) => window.render(x), t); await page.evaluate(() => document.fonts.ready); return stage.screenshot({ type }); };
@@ -39,7 +40,7 @@ const server = http.createServer((req, res) => {
     }
     ff.stdin.end();
     await new Promise((r) => ff.on("close", r));
-    fs.writeFileSync(path.join(DIR, "cover.png"), await shot(24.5));
+    fs.writeFileSync(path.join(DIR, "cover.png"), await shot(27.8));
     console.log("wrote", out);
   }
   await browser.close(); server.close();

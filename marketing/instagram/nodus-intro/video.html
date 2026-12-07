@@ -3,143 +3,260 @@
 <head>
 <meta charset="utf-8">
 <title>Nodus 事業紹介（リール）</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700&family=Zen+Kaku+Gothic+New:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;1,500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
 <style>
-/* 1080×1920・30fps。render(t) が t 秒目の1枚を描く（render.mjs が1枚ずつ撮って動画にする）。
-   色はロゴ（第8弾・基準）から：紙・墨・朱。 */
-:root { --paper: #F7F3EA; --ink: #1E1E1E; --shu: #B8382B; --shu-on-dark: #E2705F; --night: #1B1B1B; --grey: #6f6a62; --rule: #d9d2c4;
-  --mincho: "Shippori Mincho B1", "Hiragino Mincho ProN", serif; --gothic: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; }
+/* 1080×1920・30fps。render(t) が t 秒目の1枚を描く（render.cjs が撮って動画にする）。
+   見た目は、すでに投稿した動画（初回）とサイト（public/css/style.css）に合わせる：
+   青みの灰緑の地＋点の格子、夜は墨、強調は青緑、白い角丸のカード、斜めの切り替え、ロゴは nodus-wordmark.png。
+   文字と大事なものは、リールの安全な範囲（上14%・下35%・左右6%を空ける：y=270〜1248、x=65〜1015）に置く。 */
+:root {
+  --bg: #E6EBEA; --dot: #C6CFCF; --ink: #1B2428; --ink-2: #44525A; --ink-3: #5A676E;
+  --night: #182225; --night-dot: #2B373B; --on-night: #F2F5F5; --on-night-2: #9DABB0;
+  --accent: #1A6D73; --accent-deep: #0D636F; --accent-bright: #3FA3A9; --accent-soft: #DBEAEC; --blob: #D6E8EA;
+  --tile: #FFFFFF; --line: #D5DDDF; --mark: #FFE58A; --mark-ink: #6B4E00; --danger: #B3243B; --leaf: #2E7652;
+  --font: "Noto Sans JP", "Hiragino Sans", sans-serif;
+}
 html, body { margin: 0; background: #000; }
-#stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--paper); color: var(--ink); font-family: var(--mincho); }
-.scene { position: absolute; inset: 0; opacity: 0; }
+#stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: var(--font); color: var(--ink); font-feature-settings: "palt"; }
+.scene { position: absolute; inset: 0; background: var(--bg) radial-gradient(circle, var(--dot) 2px, transparent 2.6px) 0 0 / 48px 48px; }
+.scene.night { background: var(--night) radial-gradient(circle, var(--night-dot) 2px, transparent 2.6px) 0 0 / 48px 48px; color: var(--on-night); }
+.blob { position: absolute; width: 900px; height: 900px; border-radius: 50%; background: var(--blob); left: 560px; top: 1380px; }
+.ringdeco { position: absolute; border-radius: 50%; border: 2px solid #D3DBDB; }
 .abs { position: absolute; }
-.big { font-size: 92px; font-weight: 700; line-height: 1.45; letter-spacing: .02em; font-feature-settings: "palt"; }
-.mid { font-size: 64px; font-weight: 700; line-height: 1.5; font-feature-settings: "palt"; }
-.small { font-family: var(--gothic); font-size: 38px; font-weight: 500; color: var(--grey); letter-spacing: .06em; }
-.shu { color: var(--shu); }
-.line { display: block; }
-/* 帳票の紙 */
-.sheet { position: absolute; width: 500px; height: 600px; background: #fffdf8; border: 2px solid var(--rule); box-shadow: 0 18px 40px rgba(60, 45, 20, .10); padding: 46px 44px; box-sizing: border-box; }
-.sheet h4 { margin: 0 0 30px; font-family: var(--mincho); font-size: 46px; font-weight: 700; text-align: center; letter-spacing: .3em; }
-.sheet i { display: block; height: 3px; background: var(--rule); margin: 26px 0; }
-.sheet .tbl { margin-top: 36px; border: 2px solid var(--rule); height: 240px; background:
-  repeating-linear-gradient(to bottom, transparent 0 58px, var(--rule) 58px 60px); }
-/* 3つの約束 */
-.point { position: absolute; left: 130px; display: flex; align-items: center; gap: 44px; }
-.point .ring { width: 58px; height: 58px; flex: none; }
-.point span { font-size: 64px; font-weight: 700; font-feature-settings: "palt"; }
+.label { font-size: 34px; font-weight: 500; color: var(--ink-3); letter-spacing: .04em; }
+.h { font-size: 66px; font-weight: 700; line-height: 1.42; letter-spacing: .01em; }
+.hook { font-size: 104px; font-weight: 700; line-height: 1.3; }
+.acc { color: var(--accent); } .night .acc { color: var(--accent-bright); }
+.card { position: absolute; background: var(--tile); border-radius: 22px; box-shadow: 0 2px 0 rgba(27, 36, 40, .04), 0 22px 44px -26px rgba(27, 36, 40, .45); }
+.chip { position: absolute; display: flex; align-items: center; gap: 22px; background: var(--tile); color: var(--ink); border-radius: 20px; padding: 22px 34px 22px 24px; font-size: 44px; font-weight: 500;
+  box-shadow: 0 22px 44px -26px rgba(0, 0, 0, .6); }
+.ic { width: 64px; height: 64px; border-radius: 14px; background: var(--accent-soft); display: grid; place-items: center; flex: none; }
+.ic svg { width: 36px; height: 36px; color: var(--accent); }
+.pill { display: inline-flex; align-items: center; gap: 12px; background: var(--ink); color: #fff; border-radius: 12px; padding: 10px 20px; font-size: 30px; font-weight: 500; }
+.note { position: absolute; left: 65px; top: 1200px; font-size: 24px; color: var(--ink-3); }
+table { border-collapse: collapse; width: 100%; font-size: 30px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-size: 24px; font-weight: 500; color: var(--ink-3); padding: 10px 16px; background: var(--accent-soft); }
+td { padding: 14px 16px; border-top: 2px solid #EEF2F1; }
+.num { text-align: right; }
+.flag { display: inline-block; background: var(--mark); color: var(--mark-ink); border-radius: 8px; padding: 0 10px; font-size: 22px; font-weight: 700; margin-left: 10px; vertical-align: 3px; }
+.step { position: absolute; left: 65px; display: flex; align-items: center; gap: 30px; font-size: 52px; font-weight: 700; }
+.step .dot { width: 70px; height: 70px; border-radius: 50%; border: 4px solid var(--accent); display: grid; place-items: center; color: var(--accent); background: var(--tile); flex: none; }
+.step .dot svg { width: 40px; height: 40px; }
+.wm { width: 760px; height: 125px; background: var(--ink); -webkit-mask: url(nodus-wordmark.png) left center / contain no-repeat; mask: url(nodus-wordmark.png) left center / contain no-repeat; }
+.cta { display: inline-flex; align-items: center; background: var(--accent-deep); color: #fff; border-radius: 999px; padding: 26px 46px; font-size: 44px; font-weight: 700; }
+.wipe { position: absolute; top: 0; height: 1920px; width: 520px; background: var(--night); transform-origin: 0 0; }
 </style>
 </head>
 <body>
 <div id="stage">
 
-  <!-- 1 ロゴ（0–3.6s） -->
-  <section class="scene" id="s1">
-    <svg id="mark" class="abs" viewBox="0 0 64 64" style="left:390px;top:560px;width:300px;height:300px">
-      <circle id="ring1" cx="32" cy="32" r="29.5" fill="none" stroke="#1E1E1E" stroke-width="1.8" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" transform="rotate(-90 32 32)"/>
-      <circle id="ring2" cx="32" cy="32" r="26.3" fill="none" stroke="#1E1E1E" stroke-width=".7" stroke-opacity=".7" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" transform="rotate(90 32 32)"/>
-      <g id="markN"></g>
-    </svg>
-    <div id="word" class="abs" style="left:0;right:0;top:930px;text-align:center">
-      <div style="font-family:'Cormorant Garamond',serif;font-style:normal;font-weight:500;font-size:150px;line-height:1;letter-spacing:.01em">N<span class="shu">o</span>dus</div>
-      <div style="font-family:'Cormorant Garamond',serif;font-style:italic;font-size:76px;color:var(--shu);margin-top:6px">Consulting</div>
-    </div>
-    <div id="s1t" class="abs small" style="left:0;right:0;top:1250px;text-align:center;font-size:44px;color:var(--ink)">山形の会社の、毎日の事務に。</div>
+  <!-- 1 つかみ（0–4.2s）：夜。書類が積み上がる -->
+  <section class="scene night" id="s1">
+    <div class="abs label" style="left:65px;top:300px;color:var(--on-night-2)">毎日の事務</div>
+    <div class="abs hook" style="left:65px;top:370px"><span id="w1">見積、</span><span id="w2">請求、</span><br><span id="w3">問い合わせ。</span></div>
+    <div class="chip" id="c1" style="left:65px;top:720px"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg></span>FAXの注文書</div>
+    <div class="chip" id="c2" style="left:180px;top:850px"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 9v11"/></svg></span>Excelの請求一覧</div>
+    <div class="chip" id="c3" style="left:110px;top:980px"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16v11H9l-5 4z"/></svg></span>お客さまからのメール</div>
+    <div class="abs h" id="s1b" style="left:65px;top:1110px;font-size:58px;color:var(--on-night)">ぜんぶ、<span class="acc">手作業</span>ですか？</div>
   </section>
 
-  <!-- 2 課題（3.6–9.2s） -->
+  <!-- 2 何の会社か（4.2–9.0s）：結ぶ -->
   <section class="scene" id="s2">
-    <div id="s2a" class="abs big" style="left:110px;top:250px">見積、請求、<br>問い合わせ。</div>
-    <div class="sheet" id="sh1" style="left:110px;top:700px"><h4>御見積書</h4><i style="width:60%"></i><i style="width:80%"></i><div class="tbl"></div></div>
-    <div class="sheet" id="sh2" style="left:300px;top:735px"><h4>請求書</h4><i style="width:50%"></i><i style="width:75%"></i><div class="tbl"></div></div>
-    <div class="sheet" id="sh3" style="left:460px;top:770px"><h4>FAX 注文書</h4><i style="width:70%"></i><i style="width:55%"></i><div class="tbl"></div>
-      <svg id="circle" class="abs" viewBox="0 0 400 220" style="left:30px;top:290px;width:420px;height:220px;overflow:visible">
-        <path id="circlePath" d="M60 120 C 40 40, 330 20, 370 100 C 400 170, 200 215, 90 190 C 40 178, 30 140, 70 98" fill="none" stroke="#B8382B" stroke-width="7" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
-      </svg>
-    </div>
-    <div id="s2b" class="abs mid" style="left:110px;top:1470px;width:860px">紙とFAXとExcelに、<br>時間をとられていませんか。</div>
-  </section>
-
-  <!-- 3 何をするか（9.2–15.2s） -->
-  <section class="scene" id="s3">
-    <div id="s3a" class="abs small" style="left:130px;top:420px">Nodus がつくるもの</div>
-    <div id="s3b" class="abs big" style="left:130px;top:520px;font-size:98px">御社の<span class="shu">資料</span>と<br><span class="shu">やり方</span>で動く、<br>社内AI。</div>
-    <svg id="knot" class="abs" viewBox="0 0 820 260" style="left:130px;top:1180px;width:820px;height:260px">
-      <path id="knotLine" d="M10 130 H 300 C 380 130, 380 30, 460 40 C 560 52, 560 220, 460 220 C 360 220, 380 130, 470 130 H 810" fill="none" stroke="#1E1E1E" stroke-width="4" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
-      <circle id="knotDot" cx="810" cy="130" r="14" fill="#B8382B" opacity="0"/>
+    <div class="blob"></div><div class="ringdeco" style="left:640px;top:120px;width:640px;height:640px"></div>
+    <div class="abs label" id="s2a" style="left:65px;top:290px">Nodus Consulting は</div>
+    <div class="abs h" id="s2b" style="left:65px;top:350px;font-size:76px">現場と、データと、<br><span class="acc">仕組み</span>を結ぶ会社です。</div>
+    <svg class="abs" id="graph" viewBox="0 0 950 560" style="left:65px;top:640px;width:950px;height:560px">
+      <g fill="none" stroke="#1A6D73" stroke-width="5" stroke-linecap="round">
+        <path id="e1" d="M190 420 L475 140" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+        <path id="e2" d="M475 140 L760 420" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+        <path id="e3" d="M760 420 L190 420" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+      </g>
+      <g id="n1"><circle cx="190" cy="420" r="92" fill="#fff" stroke="#1A6D73" stroke-width="5"/><text x="190" y="436" text-anchor="middle" font-size="46" font-weight="700" fill="#1B2428">現場</text></g>
+      <g id="n2"><circle cx="475" cy="140" r="92" fill="#fff" stroke="#1A6D73" stroke-width="5"/><text x="475" y="156" text-anchor="middle" font-size="46" font-weight="700" fill="#1B2428">データ</text></g>
+      <g id="n3"><circle cx="760" cy="420" r="92" fill="#1A6D73"/><text x="760" y="436" text-anchor="middle" font-size="46" font-weight="700" fill="#fff">仕組み</text></g>
     </svg>
-    <div id="s3c" class="abs small" style="left:130px;top:1520px;width:820px;line-height:1.8">見積書の下書き・請求書チェック・<br>問い合わせ返信・社内規程の検索 など</div>
   </section>
 
-  <!-- 4 約束（15.2–21.2s） -->
+  <!-- 3 たとえば（9.0–19.0s）：3つの仕事を見せる -->
+  <section class="scene" id="s3">
+    <div class="blob"></div>
+    <div class="abs label" style="left:65px;top:290px">たとえば、こんなこと</div>
+    <!-- a 見積 -->
+    <div id="a" class="abs" style="left:0;top:0;width:1080px;height:1920px">
+      <div class="abs h" style="left:65px;top:350px">FAXの注文から、<br>見積書の下書き。</div>
+      <div class="card" id="aFax" style="left:65px;top:620px;width:300px;height:400px;padding:28px;box-sizing:border-box">
+        <div style="text-align:center;font-weight:700;font-size:30px;letter-spacing:.3em">注文書</div>
+        <div style="margin-top:24px;display:grid;gap:18px">
+          <div style="height:10px;background:#E3E9E8;width:80%"></div><div style="height:10px;background:#E3E9E8;width:60%"></div>
+          <div style="height:10px;background:#E3E9E8;width:90%"></div><div style="height:10px;background:#E3E9E8;width:70%"></div>
+          <div style="height:10px;background:#E3E9E8;width:85%"></div><div style="height:10px;background:#E3E9E8;width:50%"></div>
+        </div>
+      </div>
+      <svg class="abs" id="aArrow" viewBox="0 0 60 40" style="left:385px;top:790px;width:60px;height:40px"><path d="M4 20h44M36 8l12 12-12 12" fill="none" stroke="#1A6D73" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div class="card" id="aTbl" style="left:465px;top:620px;width:550px;padding:18px 0 10px;overflow:hidden">
+        <div style="padding:0 22px 12px;font-weight:700;font-size:30px">御見積書（下書き）</div>
+        <table><tr><th>品名</th><th class="num">数量</th><th class="num">金額</th></tr>
+          <tr id="ar1"><td>VVFケーブル</td><td class="num">3</td><td class="num">29,400</td></tr>
+          <tr id="ar2"><td>PF管 16</td><td class="num">2</td><td class="num">6,600</td></tr>
+          <tr id="ar3" style="background:#FFF4C7"><td>コンセント<span class="flag">要確認</span></td><td class="num">20</td><td class="num">—</td></tr>
+        </table>
+      </div>
+      <div class="abs" id="aOk" style="left:465px;top:1060px"><span class="pill"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>最後は人が確認</span></div>
+    </div>
+    <!-- b 請求 -->
+    <div id="b" class="abs" style="left:0;top:0;width:1080px;height:1920px">
+      <div class="abs h" style="left:65px;top:350px">請求書を、<br>まとめてチェック。</div>
+      <div class="card" id="bTbl" style="left:65px;top:620px;width:950px;padding:14px 0 8px;overflow:hidden">
+        <table><tr><th>取引先</th><th class="num">件数</th><th class="num">合計</th><th style="width:170px"></th></tr>
+          <tr id="br1"><td>山形中央建設</td><td class="num">7</td><td class="num">¥335,847</td><td class="ok1"></td></tr>
+          <tr id="br2"><td>最上精工</td><td class="num">5</td><td class="num">¥84,834</td><td></td></tr>
+          <tr id="br3"><td>東北ロジ運輸</td><td class="num">4</td><td class="num">¥144,540</td><td></td></tr>
+          <tr id="br4"><td>村山電設</td><td class="num">4</td><td class="num" id="b4sum">¥50,820</td><td id="b4flag"><span class="flag" style="background:#F6D5D9;color:#B3243B">単価がない</span></td></tr>
+        </table>
+      </div>
+      <div class="abs" id="bOk" style="left:65px;top:1060px;font-size:40px;font-weight:700;color:var(--leaf);display:flex;align-items:center;gap:14px">
+        <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#2E7652" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>直してから、まとめて作成</div>
+    </div>
+    <!-- c 見える化 -->
+    <div id="c" class="abs" style="left:0;top:0;width:1080px;height:1920px">
+      <div class="abs h" style="left:65px;top:350px">売上を、<br>ひと目で見える化。</div>
+      <div class="card" style="left:65px;top:620px;width:950px;height:520px;padding:30px 40px;box-sizing:border-box">
+        <div style="font-size:28px;color:var(--ink-3);font-weight:500">月別の売上（万円）</div>
+        <svg viewBox="0 0 870 400" style="width:870px;height:400px;margin-top:10px">
+          <line x1="0" y1="360" x2="870" y2="360" stroke="#D5DDDF" stroke-width="3"/>
+          <g id="bars" fill="#3FA3A9"></g>
+          <g id="blabels" font-size="24" fill="#5A676E" text-anchor="middle"></g>
+        </svg>
+      </div>
+    </div>
+    <div class="note">※イメージです。データは架空です</div>
+  </section>
+
+  <!-- 4 入れて終わりにしない（19.0–23.2s） -->
   <section class="scene" id="s4">
-    <div id="s4a" class="abs small" style="left:130px;top:470px">Nodus の約束</div>
-    <div class="point" id="p1" style="top:600px"><svg class="ring" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" fill="none" stroke="#B8382B" stroke-width="6"/></svg><span>計算は、プログラムで。</span></div>
-    <div class="point" id="p2" style="top:820px"><svg class="ring" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" fill="none" stroke="#B8382B" stroke-width="6"/></svg><span>最後の確認は、人で。</span></div>
-    <div class="point" id="p3" style="top:1040px"><svg class="ring" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" fill="none" stroke="#B8382B" stroke-width="6"/></svg><span>設定から保守まで、伴走。</span></div>
-    <div id="s4b" class="abs small" style="left:130px;top:1300px;width:820px;line-height:1.8">山形で、顔の見える担当がつきます。</div>
+    <div class="blob"></div><div class="ringdeco" style="left:-200px;top:1300px;width:700px;height:700px"></div>
+    <div class="abs h" id="s4a" style="left:65px;top:300px;font-size:76px">入れて終わりに、<br><span class="acc">しない。</span></div>
+    <div class="step" id="p1" style="top:640px"><span class="dot">1</span>手順書をつくる</div>
+    <div class="step" id="p2" style="top:800px"><span class="dot">2</span>月1回、ふり返る</div>
+    <div class="step" id="p3" style="top:960px"><span class="dot">3</span>数字を見て、続けるか決める</div>
+    <svg class="abs" id="pline" viewBox="0 0 10 330" style="left:96px;top:705px;width:10px;height:330px"><path d="M5 0V330" stroke="#1A6D73" stroke-width="5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>
   </section>
 
-  <!-- 5 呼びかけ（21.2–26s） -->
-  <section class="scene" id="s5" style="background:var(--night);color:var(--paper)">
-    <img id="logoDark" class="abs" src="w0-base_dark_stacked.svg" style="left:290px;top:430px;width:500px" alt="">
-    <div id="s5a" class="abs mid" style="left:0;right:0;top:1150px;text-align:center;font-size:76px">まずは、ご相談ください。</div>
-    <div id="s5b" class="abs small" style="left:0;right:0;top:1290px;text-align:center;color:#c9c2b4">プロフィールのリンクから</div>
+  <!-- 5 締め（23.2–29s）：ロゴ・無料相談・サイト -->
+  <section class="scene" id="s5">
+    <div class="blob"></div><div class="ringdeco" style="left:600px;top:80px;width:700px;height:700px"></div>
+    <div class="abs" id="logo" style="left:65px;top:560px"><div class="wm"></div></div>
+    <div class="abs" id="tag" style="left:65px;top:720px;font-size:44px;color:var(--ink-2);font-weight:500">現場と、データと、仕組みを結ぶ。</div>
+    <div class="abs" id="cta" style="left:65px;top:850px"><span class="cta">まずは無料相談（60分）から</span></div>
+    <div class="abs" id="url" style="left:65px;top:1000px;font-size:80px;font-weight:500;letter-spacing:.02em"><span id="urlText"></span><span id="caret" style="display:inline-block;width:5px;height:72px;background:var(--ink);vertical-align:-8px;margin-left:4px"></span></div>
+    <div class="abs" id="area" style="left:65px;top:1140px;font-size:30px;color:var(--ink-3)">山形を中心に全国へ（県内は訪問、県外はオンライン）</div>
   </section>
+
+  <div class="wipe" id="wipe"></div>
 </div>
 <script>
-// ロゴのNの形（マークのSVGから取り出す）
-fetch("w0-base_mark.svg").then((r) => r.text()).then((t) => {
-  const d = new DOMParser().parseFromString(t, "image/svg+xml");
-  for (const p of d.querySelectorAll("path")) document.getElementById("markN").append(document.importNode(p, true));
-  window.ready = true;
-});
 const $ = (id) => document.getElementById(id);
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
-const ease = (x) => 1 - Math.pow(1 - x, 3);           // ゆっくり止まる
+const ease = (x) => 1 - Math.pow(1 - x, 3);
 const inout = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-function rise(el, p, dist = 36) { el.style.opacity = p; el.style.transform = `translateY(${(1 - p) * dist}px)`; }
-const SCENES = [["s1", 0, 3.6], ["s2", 3.6, 9.2], ["s3", 9.2, 15.2], ["s4", 15.2, 21.2], ["s5", 21.2, 26]];
-const FADE = .45;
-window.DURATION = 26;
+const back = (x) => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };   // 少し行き過ぎて戻る
+function rise(el, p, dist = 40) { el.style.opacity = p; el.style.transform = `translateY(${(1 - p) * dist}px)`; }
+function pop(el, p) { el.style.opacity = clamp(p * 1.6); el.style.transform = `scale(${.86 + .14 * back(p)})`; }
+
+// 売上の棒（架空）
+const SALES = [["7月", 312], ["8月", 288], ["9月", 335], ["10月", 360], ["11月", 402], ["12月", 428]];
+const MAXV = 450;
+SALES.forEach(([m, v], i) => {
+  const x = 30 + i * 140;
+  $("bars").insertAdjacentHTML("beforeend", `<rect id="bar${i}" x="${x}" width="90" rx="8" y="360" height="0" fill="${i === SALES.length - 1 ? "#1A6D73" : "#3FA3A9"}"/>`);
+  $("blabels").insertAdjacentHTML("beforeend", `<text x="${x + 45}" y="392">${m}</text><text id="bv${i}" x="${x + 45}" y="350" font-size="26" fill="#1B2428" opacity="0">${v}</text>`);
+});
+
+// 場面：[id, はじめ, おわり]。2つ目からは、斜めの墨の帯が通って切り替わる
+const SCENES = [["s1", 0, 4.2], ["s2", 4.2, 9.0], ["s3", 9.0, 19.0], ["s4", 19.0, 23.2], ["s5", 23.2, 29.0]];
+const WIPE = .55;
+window.DURATION = 29;
 window.render = (t) => {
-  for (const [id, a, b] of SCENES) {
-    const o = Math.min(seg(t, a - FADE / 2, a + FADE / 2), 1 - seg(t, b - FADE / 2, b + FADE / 2));
-    $(id).style.opacity = id === "s1" ? (t < b ? 1 - seg(t, b - FADE / 2, b + FADE / 2) : 0) : id === "s5" ? seg(t, a - FADE / 2, a + FADE / 2) : o;
-  }
-  // 1 ロゴ：輪を書き、N、文字
-  $("ring1").style.strokeDashoffset = 1 - inout(seg(t, .15, 1.2));
-  $("ring2").style.strokeDashoffset = 1 - inout(seg(t, .35, 1.35));
-  $("markN").style.opacity = ease(seg(t, .9, 1.5));
-  rise($("word"), ease(seg(t, 1.3, 2.1)));
-  rise($("s1t"), ease(seg(t, 1.9, 2.6)), 24);
-  // 2 課題：書類が重なり、朱で丸をつける
-  rise($("s2a"), ease(seg(t, 3.8, 4.5)));
-  [["sh1", 4.0, -7], ["sh2", 4.25, 3], ["sh3", 4.5, -2]].forEach(([id, s, rot]) => {
-    const p = ease(seg(t, s, s + .7));
-    const el = $(id); el.style.opacity = p; el.style.transform = `translateY(${(1 - p) * 220}px) rotate(${rot * p}deg)`;
+  let cur = 0;
+  SCENES.forEach(([, a], i) => { if (t >= a) cur = i; });
+  SCENES.forEach(([id, a], i) => {
+    const el = $(id);
+    if (i === cur) {
+      const p = i === 0 ? 1 : inout(seg(t, a, a + WIPE));
+      const x = -400 + p * 1900;   // 斜めの切り口
+      el.style.display = "block"; el.style.zIndex = 2;
+      el.style.clipPath = p >= 1 ? "none" : `polygon(0 0, ${x + 300}px 0, ${x - 300}px 1920px, 0 1920px)`;
+    } else if (i === cur - 1 && t < SCENES[cur][1] + WIPE) { el.style.display = "block"; el.style.zIndex = 1; el.style.clipPath = "none"; }
+    else el.style.display = "none";
   });
-  $("circlePath").style.strokeDashoffset = 1 - inout(seg(t, 5.6, 6.5));
-  rise($("s2b"), ease(seg(t, 6.3, 7.0)));
-  // 3 何をするか：結び目の線
-  rise($("s3a"), ease(seg(t, 9.4, 9.9)), 20);
-  rise($("s3b"), ease(seg(t, 9.6, 10.4)));
-  $("knotLine").style.strokeDashoffset = 1 - inout(seg(t, 10.6, 12.2));
-  $("knotDot").setAttribute("opacity", ease(seg(t, 12.0, 12.4)));
-  rise($("s3c"), ease(seg(t, 12.4, 13.1)), 20);
-  // 4 約束：3つが順に
-  rise($("s4a"), ease(seg(t, 15.4, 15.9)), 20);
-  ["p1", "p2", "p3"].forEach((id, i) => {
-    const p = ease(seg(t, 15.7 + i * 1.4, 16.4 + i * 1.4));
-    const el = $(id); el.style.opacity = p; el.style.transform = `translateX(${(1 - p) * -40}px)`;
+  const a = SCENES[cur][1], p = cur === 0 ? 1 : inout(seg(t, a, a + WIPE));
+  const w = $("wipe");
+  w.style.display = p > 0 && p < 1 ? "block" : "none";
+  const x = -400 + p * 1900;
+  w.style.left = "0px"; w.style.width = "1080px"; w.style.zIndex = 3;
+  w.style.clipPath = `polygon(${x + 300}px 0, ${x + 450}px 0, ${x - 150}px 1920px, ${x - 300}px 1920px)`;   // 切り口の先を走る墨の帯
+
+  // 1 つかみ：言葉が拍で出る、書類が積み上がる
+  ["w1", "w2", "w3"].forEach((id, i) => { const q = ease(seg(t, .05 + i * .38, .35 + i * .38)); $(id).style.opacity = q; $(id).style.display = "inline-block"; $(id).style.transform = `translateY(${(1 - q) * 30}px)`; });
+  [["c1", 1.25, -3], ["c2", 1.55, 2.5], ["c3", 1.85, -1.5]].forEach(([id, s, r]) => {
+    const q = back(seg(t, s, s + .45)), o = clamp(seg(t, s, s + .2));
+    $(id).style.opacity = o; $(id).style.transform = `translateX(${(1 - q) * -260}px) rotate(${r}deg)`;
   });
-  rise($("s4b"), ease(seg(t, 19.6, 20.3)), 20);
-  // 5 呼びかけ
-  rise($("logoDark"), ease(seg(t, 21.4, 22.3)), 30);
-  rise($("s5a"), ease(seg(t, 22.3, 23.0)));
-  rise($("s5b"), ease(seg(t, 22.9, 23.5)), 20);
+  rise($("s1b"), ease(seg(t, 2.6, 3.2)));
+
+  // 2 結ぶ
+  rise($("s2a"), ease(seg(t, 4.5, 5.0)), 20);
+  rise($("s2b"), ease(seg(t, 4.7, 5.4)));
+  pop($("n1"), seg(t, 5.5, 5.9)); pop($("n2"), seg(t, 5.8, 6.2)); pop($("n3"), seg(t, 6.1, 6.5));
+  [["n1", 190, 420], ["n2", 475, 140], ["n3", 760, 420]].forEach(([id, cx, cy]) => $(id).setAttribute("transform-origin", `${cx} ${cy}`));
+  $("e1").style.strokeDashoffset = 1 - inout(seg(t, 6.5, 7.1));
+  $("e2").style.strokeDashoffset = 1 - inout(seg(t, 6.9, 7.5));
+  $("e3").style.strokeDashoffset = 1 - inout(seg(t, 7.3, 7.9));
+
+  // 3 たとえば：a → b → c（それぞれ約3.3秒）
+  const parts = [["a", 9.0, 12.3], ["b", 12.3, 15.6], ["c", 15.6, 19.0]];
+  parts.forEach(([id, s, e]) => {
+    const on = t >= s - .01 && t < e;
+    const inP = ease(seg(t, s, s + .45)), outP = seg(t, e - .3, e);
+    $(id).style.display = on ? "block" : "none";
+    $(id).style.opacity = id === "a" ? 1 - outP : Math.min(inP, 1 - outP);
+    $(id).style.transform = `translateX(${(1 - inP) * (id === "a" ? 0 : 80) - outP * 80}px)`;
+  });
+  rise($("aFax"), ease(seg(t, 9.3, 9.8)));
+  $("aArrow").style.opacity = ease(seg(t, 9.8, 10.1));
+  rise($("aTbl"), ease(seg(t, 10.0, 10.5)));
+  ["ar1", "ar2", "ar3"].forEach((id, i) => { $(id).style.opacity = ease(seg(t, 10.4 + i * .25, 10.7 + i * .25)); });
+  pop($("aOk"), seg(t, 11.3, 11.7));
+  rise($("bTbl"), ease(seg(t, 12.6, 13.1)));
+  ["br1", "br2", "br3", "br4"].forEach((id, i) => { $(id).style.opacity = ease(seg(t, 12.9 + i * .18, 13.2 + i * .18)); });
+  const fixed = t >= 14.4;
+  $("b4flag").innerHTML = fixed ? '<span class="flag" style="background:#E2EFE7;color:#2E7652">直した</span>' : '<span class="flag" style="background:#F6D5D9;color:#B3243B">単価がない</span>';
+  $("br4").style.background = fixed ? "transparent" : `rgba(246,213,217,${.6 * ease(seg(t, 13.6, 13.9))})`;
+  $("b4sum").textContent = fixed ? "¥59,180" : "¥50,820";
+  pop($("bOk"), seg(t, 14.7, 15.1));
+  SALES.forEach(([, v], i) => {
+    const q = back(seg(t, 16.0 + i * .18, 16.6 + i * .18));
+    const hgt = (v / MAXV) * 330 * q;
+    $(`bar${i}`).setAttribute("y", 360 - hgt); $(`bar${i}`).setAttribute("height", Math.max(0, hgt));
+    $(`bv${i}`).setAttribute("y", 350 - hgt); $(`bv${i}`).setAttribute("opacity", ease(seg(t, 16.4 + i * .18, 16.7 + i * .18)));
+  });
+
+  // 4 入れて終わりにしない
+  rise($("s4a"), ease(seg(t, 19.3, 19.9)));
+  ["p1", "p2", "p3"].forEach((id, i) => { const q = ease(seg(t, 20.0 + i * .55, 20.5 + i * .55)); $(id).style.opacity = q; $(id).style.transform = `translateX(${(1 - q) * -40}px)`; });
+  $("pline").querySelector("path").style.strokeDashoffset = 1 - inout(seg(t, 20.2, 21.6));
+
+  // 5 締め：ロゴ → 言葉 → 無料相談 → サイト名を打つ
+  rise($("logo"), ease(seg(t, 23.5, 24.2)), 30);
+  rise($("tag"), ease(seg(t, 24.0, 24.6)), 20);
+  pop($("cta"), seg(t, 24.7, 25.2));
+  const url = "withsoegi.jp", n = Math.round(url.length * seg(t, 25.4, 26.4));
+  $("urlText").textContent = url.slice(0, n);
+  $("caret").style.opacity = t < 25.3 ? 0 : (t > 26.4 && Math.floor(t * 2) % 2 === 1 ? 0 : 1);
+  rise($("area"), ease(seg(t, 26.5, 27.0)), 16);
 };
+window.ready = true;
 window.render(0);
 </script>
 </body>
