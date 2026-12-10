@@ -65,8 +65,8 @@
     .root {
       --teal: #1A6D73; --teal-h: #14565B; --teal-t: #1A6D73; --soft: #DCF0F0; --soft-ink: #104A4F;
       --ink: #1B2428; --ink2: #44525A; --ink3: #5A676E; --line: #D5DDDF; --line2: #E6ECED;
-      --surface: #FFFFFF; --sunk: #EEF2F1; --glass: rgba(244,248,248,.94); --glass-a: rgba(236,244,244,.68); --focus: rgba(26,109,115,.35); --err: #FBEFF1;
-      --hd: #124F55; --tint: rgba(196,228,228,.55); --bubble: rgba(255,255,255,.74); --bubble-u: rgba(26,109,115,.9); --cardg: rgba(255,255,255,.84); --lift: 0 1px 2px rgba(16,74,79,.06), 0 10px 24px -14px rgba(16,74,79,.45);
+      --surface: #FFFFFF; --sunk: #EEF2F1; --glass: rgba(244,248,248,.94); --glass-a: rgba(236,244,244,.48); --focus: rgba(26,109,115,.35); --err: #FBEFF1;
+      --hd: #124F55; --tint: rgba(196,228,228,.55); --bubble: rgba(255,255,255,.6); --bubble-u: rgba(26,109,115,.86); --cardg: rgba(255,255,255,.7); --hd-a: rgba(18,79,85,.86); --lift: 0 1px 2px rgba(16,74,79,.06), 0 10px 24px -14px rgba(16,74,79,.45);
       --shadow: 0 1px 2px rgba(29,35,39,.06), 0 28px 56px -20px rgba(16,58,62,.45);
       --mo: 0px; --ease: cubic-bezier(.22,.8,.24,1);
       --head: "Zen Maru Gothic", "BIZ UDPGothic", "Hiragino Maru Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
@@ -77,8 +77,8 @@
     .root.dark {
       --teal: #1B767D; --teal-h: #18686E; --teal-t: #7FD3D8; --soft: #17302F; --soft-ink: #CFEFF0;
       --ink: #E7ECEE; --ink2: #BAC3C8; --ink3: #98A3A9; --line: #313A3F; --line2: #262D31;
-      --surface: #20272B; --sunk: #20262A; --glass: rgba(20,26,29,.95); --glass-a: rgba(20,26,29,.74); --focus: rgba(127,211,216,.4); --err: #3A1F25;
-      --hd: #0E3A3F; --tint: rgba(23,64,66,.5); --bubble: rgba(36,44,48,.74); --bubble-u: rgba(27,118,125,.9); --cardg: rgba(32,39,43,.86); --lift: 0 1px 2px rgba(0,0,0,.3), 0 10px 24px -14px rgba(0,0,0,.7);
+      --surface: #20272B; --sunk: #20262A; --glass: rgba(20,26,29,.95); --glass-a: rgba(20,26,29,.56); --focus: rgba(127,211,216,.4); --err: #3A1F25;
+      --hd: #0E3A3F; --tint: rgba(23,64,66,.5); --bubble: rgba(36,44,48,.6); --bubble-u: rgba(27,118,125,.86); --cardg: rgba(32,39,43,.72); --hd-a: rgba(14,58,63,.86); --lift: 0 1px 2px rgba(0,0,0,.3), 0 10px 24px -14px rgba(0,0,0,.7);
       --shadow: 0 1px 2px rgba(0,0,0,.3), 0 28px 56px -18px rgba(0,0,0,.75);
     }
     @media (max-width: 639.98px) { .root { bottom: calc(16px + var(--mo) + env(safe-area-inset-bottom, 0px)); right: 12px; } }
@@ -110,7 +110,7 @@
     .panel { position: absolute; right: 0; bottom: 0; width: min(440px, calc(100vw - 24px)); height: min(720px, calc(100vh - 36px - var(--mo)));
       display: flex; flex-direction: column; overflow: hidden; background: var(--glass); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow);
       transform-origin: 100% 100%; transition: opacity 220ms var(--ease), transform 300ms var(--ease), width 320ms var(--ease), height 320ms var(--ease); }
-    @supports (backdrop-filter: blur(1px)) { .panel { background: var(--glass-a); backdrop-filter: blur(24px) saturate(1.4); } }
+    @supports (backdrop-filter: blur(1px)) { .panel { background: var(--glass-a); backdrop-filter: blur(28px) saturate(1.5); } }
     /* 上の方だけ、うっすら青緑を重ねて、白いカードや吹き出しを浮かせる（光らせる飾りは付けない） */
     .panel::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, var(--tint), transparent 55%); }
     .panel { isolation: isolate; }
@@ -273,6 +273,7 @@
       .row.u .bub { background: var(--bubble-u); backdrop-filter: blur(12px); }
       .card, .acts a:not(.primary), .links a, .chip { background: var(--cardg); backdrop-filter: blur(10px); }
       .acts a:not(.primary):hover, .chip:hover { background: var(--soft); }
+      .hd { background: var(--hd-a); }
     }
 
     @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
