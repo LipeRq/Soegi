@@ -65,8 +65,9 @@
     .root {
       --teal: #1A6D73; --teal-h: #14565B; --teal-t: #1A6D73; --soft: #DCF0F0; --soft-ink: #104A4F;
       --ink: #1B2428; --ink2: #44525A; --ink3: #5A676E; --line: #D5DDDF; --line2: #E6ECED;
-      --surface: #FFFFFF; --sunk: #EEF2F1; --glass: rgba(250,252,252,.96); --glass-a: rgba(250,252,252,.86); --focus: rgba(26,109,115,.35); --err: #FBEFF1;
-      --shadow: 0 1px 2px rgba(29,35,39,.06), 0 24px 48px -20px rgba(29,35,39,.32);
+      --surface: #FFFFFF; --sunk: #EEF2F1; --glass: rgba(244,248,248,.94); --glass-a: rgba(236,244,244,.68); --focus: rgba(26,109,115,.35); --err: #FBEFF1;
+      --hd: #124F55; --tint: rgba(196,228,228,.55); --lift: 0 1px 2px rgba(16,74,79,.06), 0 10px 24px -14px rgba(16,74,79,.45);
+      --shadow: 0 1px 2px rgba(29,35,39,.06), 0 28px 56px -20px rgba(16,58,62,.45);
       --mo: 0px; --ease: cubic-bezier(.22,.8,.24,1);
       --head: "Zen Maru Gothic", "BIZ UDPGothic", "Hiragino Maru Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
       --body: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", "YuGothic", Meiryo, sans-serif;
@@ -76,8 +77,9 @@
     .root.dark {
       --teal: #1B767D; --teal-h: #18686E; --teal-t: #7FD3D8; --soft: #17302F; --soft-ink: #CFEFF0;
       --ink: #E7ECEE; --ink2: #BAC3C8; --ink3: #98A3A9; --line: #313A3F; --line2: #262D31;
-      --surface: #1A1F22; --sunk: #20262A; --glass: rgba(22,27,30,.97); --glass-a: rgba(22,27,30,.88); --focus: rgba(127,211,216,.4); --err: #3A1F25;
-      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 24px 48px -18px rgba(0,0,0,.7);
+      --surface: #20272B; --sunk: #20262A; --glass: rgba(20,26,29,.95); --glass-a: rgba(20,26,29,.74); --focus: rgba(127,211,216,.4); --err: #3A1F25;
+      --hd: #0E3A3F; --tint: rgba(23,64,66,.5); --lift: 0 1px 2px rgba(0,0,0,.3), 0 10px 24px -14px rgba(0,0,0,.7);
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 28px 56px -18px rgba(0,0,0,.75);
     }
     @media (max-width: 639.98px) { .root { bottom: calc(16px + var(--mo) + env(safe-area-inset-bottom, 0px)); right: 12px; } }
     button { font: inherit; cursor: pointer; color: inherit; }
@@ -108,7 +110,10 @@
     .panel { position: absolute; right: 0; bottom: 0; width: min(440px, calc(100vw - 24px)); height: min(720px, calc(100vh - 36px - var(--mo)));
       display: flex; flex-direction: column; overflow: hidden; background: var(--glass); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow);
       transform-origin: 100% 100%; transition: opacity 220ms var(--ease), transform 300ms var(--ease), width 320ms var(--ease), height 320ms var(--ease); }
-    @supports (backdrop-filter: blur(1px)) { .panel { background: var(--glass-a); backdrop-filter: blur(18px) saturate(1.2); } }
+    @supports (backdrop-filter: blur(1px)) { .panel { background: var(--glass-a); backdrop-filter: blur(24px) saturate(1.4); } }
+    /* 上の方だけ、うっすら青緑を重ねて、白いカードや吹き出しを浮かせる（光らせる飾りは付けない） */
+    .panel::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, var(--tint), transparent 55%); }
+    .panel { isolation: isolate; }
     .root.big .panel { width: min(780px, calc(100vw - 48px)); height: calc(100vh - 40px - var(--mo)); }
     .panel.closed { opacity: 0; transform: translateY(14px) scale(.97); pointer-events: none; }
     .panel[hidden] { display: none; }
@@ -122,7 +127,7 @@
       .svc b { font-size: 12px; }
     }
 
-    .hd { display: flex; align-items: center; gap: 11px; padding: 13px 10px 13px 15px; color: #fff; background: var(--teal); }
+    .hd { display: flex; align-items: center; gap: 11px; padding: 13px 10px 13px 15px; color: #fff; background: var(--hd); }
     .hd .av { width: 40px; height: 40px; background: rgba(255,255,255,.14); }
     .hd .av svg { width: 21px; height: 21px; }
     .hd .t { min-width: 0; flex: 1; }
@@ -142,7 +147,7 @@
     .col { min-width: 0; max-width: calc(100% - 40px); display: flex; flex-direction: column; gap: 10px; }
     .bub { padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
     .row.u .bub { max-width: 86%; background: var(--teal); color: #fff; border-bottom-right-radius: 4px; }
-    .row.b .bub { background: var(--surface); border: 1px solid var(--line2); border-top-left-radius: 4px; }
+    .row.b .bub { background: var(--surface); border: 1px solid var(--line2); border-top-left-radius: 4px; box-shadow: var(--lift); }
     .row.b .bub.e { background: var(--err); border-color: #E3B5BE; }
     .bub .stop { display: block; margin-top: 4px; font-size: 12px; color: var(--ink3); }
     .ink { animation: fade 260ms linear both; }
@@ -160,7 +165,7 @@
     .sec h3 { margin: 0 0 10px; font-family: var(--head); font-size: 14.5px; letter-spacing: .03em; color: var(--ink); }
     .sec .note { margin: 8px 0 0; font-size: 12px; color: var(--ink3); }
     .svcs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .svc { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 104px; padding: 14px 4px 12px; text-align: center; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+    .svc { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 104px; padding: 14px 4px 12px; text-align: center; border: 1px solid var(--line2); border-radius: 14px; background: var(--surface); box-shadow: var(--lift);
       transition: transform 240ms var(--ease), border-color 200ms, background 200ms; }
     .svc:hover { transform: translateY(-2px); border-color: var(--teal-t); background: var(--soft); }
     .svc .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--teal-t); background: var(--soft); }
@@ -168,7 +173,7 @@
     .svc .ic svg { width: 22px; height: 22px; }
     .svc b { font-family: var(--head); font-size: 12.5px; line-height: 1.45; word-break: auto-phrase; } /* 折り返すときは文節で */
     .rail { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 8px; margin: 0 -2px; scrollbar-width: thin; }
-    .show { flex: 0 0 168px; scroll-snap-align: start; display: flex; flex-direction: column; text-decoration: none; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface);
+    .show { flex: 0 0 168px; scroll-snap-align: start; display: flex; flex-direction: column; text-decoration: none; border: 1px solid var(--line2); border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: var(--lift);
       transition: transform 240ms var(--ease), border-color 200ms; }
     .root.big .show { flex-basis: 210px; }
     .show:hover { transform: translateY(-3px); border-color: var(--teal-t); }
@@ -182,7 +187,7 @@
     .railnav svg { width: 16px; height: 16px; }
 
     /* カード（答えと一緒に出すもの） */
-    .card { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; animation: rise 380ms var(--ease) both; }
+    .card { border: 1px solid var(--line2); border-radius: 14px; background: var(--surface); overflow: hidden; box-shadow: var(--lift); animation: rise 380ms var(--ease) both; }
     .card h4 { margin: 0; padding: 9px 14px; font-family: var(--head); font-size: 13.5px; letter-spacing: .04em; color: var(--soft-ink); background: var(--soft); }
     .card .bd { padding: 11px 14px 13px; }
     .card .note { margin: 8px 0 0; font-size: 12px; color: var(--ink3); line-height: 1.6; }
@@ -228,8 +233,8 @@
     .sug { display: flex; flex-wrap: wrap; gap: 7px; padding: 0 16px 10px; }
 
     /* 入力 */
-    form { margin: 4px 14px 8px; display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 13px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); transition: border-color 200ms, box-shadow 200ms; }
-    form:focus-within { border-color: var(--teal-t); box-shadow: 0 0 0 3px var(--focus); }
+    form { margin: 4px 14px 8px; display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 13px; border: 1px solid var(--line2); border-radius: 16px; background: var(--surface); box-shadow: var(--lift); transition: border-color 200ms, box-shadow 200ms; }
+    form:focus-within { border-color: var(--teal-t); box-shadow: 0 0 0 3px var(--focus), var(--lift); }
     textarea { flex: 1; min-width: 0; max-height: 140px; min-height: 38px; resize: none; border: 0; outline: 0; padding: 7px 0; background: none; font: inherit; color: var(--ink); line-height: 1.6; }
     textarea:focus-visible { outline: 0; } /* 入力欄の枠（form）が光るので、二重にしない */
     textarea::placeholder { color: var(--ink3); }
