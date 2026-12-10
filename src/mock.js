@@ -204,16 +204,26 @@ function innFaq() {
 
 function siteAnswer(userText) {
   const q = userText.split('今回の質問：').pop();
+  const ja = /[ぁ-ん一-龥]/.test(q);
   if (/料金|いくら|price|cost/i.test(q)) {
-    return { language: /[ぁ-ん一-龥]/.test(q) ? 'ja' : 'en', found: true, answer: '（モック）料金はサイトの料金表のとおりです。お試し導入は1業務・1ヶ月で5万円（税抜）です。社内ナレッジ検索は初期15万円＋月5万円です。', link_ids: ['price'], suggest_consult: true, category: '料金' };
+    return { language: ja ? 'ja' : 'en', found: true, answer: '（モック）料金はサイトの料金表のとおりです。お試し導入は1業務・1ヶ月で5万円（税抜）です。社内ナレッジ検索は初期15万円＋月5万円です。', link_ids: ['price'], card_ids: ['price'], suggest_consult: true, followups: ['お試し導入には何が含まれる？', '月額をやめたらどうなる？'], category: '料金' };
+  }
+  if (/見本|ホームページ|sample|website/i.test(q)) {
+    return { language: ja ? 'ja' : 'en', found: true, answer: '（モック）ホームページの制作もお引き受けしています（3万円から）。6つの見本を、下に並べました。どれも架空の会社でつくっています。', link_ids: ['sites'], card_ids: ['samples'], suggest_consult: true, followups: ['ページ数が多いといくら？', 'スマホでも読みやすい？'], category: 'ホームページ' };
+  }
+  if (/進め方|流れ|始め|flow/i.test(q)) {
+    return { language: ja ? 'ja' : 'en', found: true, answer: '（モック）無料相談から始めて、お試し導入で1ヶ月使っていただき、結果を見て続けるかを決めます。流れを下にまとめました。', link_ids: ['flow'], card_ids: ['flow'], suggest_consult: true, followups: ['無料相談では何を聞かれる？', '合わなかったらどうなる？'], category: '進め方' };
+  }
+  if (/問い合わせ|相談|連絡|contact/i.test(q)) {
+    return { language: ja ? 'ja' : 'en', found: true, answer: '（モック）お申し込みフォーム・電話・メールのどれでも受け付けています。「うちの場合はどうか」だけでも構いません。', link_ids: ['contact'], card_ids: ['contact'], suggest_consult: false, followups: ['オンラインでも相談できる？'], category: '問い合わせ' };
   }
   if (/outside|Yamagata/i.test(q)) {
-    return { language: 'en', found: true, answer: '(Mock) We visit companies in Yamagata Prefecture. Outside Yamagata, we can support you online.', link_ids: ['about'], suggest_consult: true, category: '対応範囲' };
+    return { language: 'en', found: true, answer: '(Mock) We visit companies in Yamagata Prefecture. Outside Yamagata, we can support you online.', link_ids: ['about'], card_ids: [], suggest_consult: true, followups: ['How much does it cost?'], category: '対応範囲' };
   }
   if (/補助金/.test(q)) {
-    return { language: 'ja', found: true, answer: '（モック）補助金の申請書の作成は、行政書士の先生の業務のためお引き受けしていません。使える制度がある場合は、確かなものだけをご案内します。', link_ids: ['service', 'safety'], suggest_consult: false, category: '対応範囲' };
+    return { language: 'ja', found: true, answer: '（モック）補助金の申請書の作成は、行政書士の先生の業務のためお引き受けしていません。使える制度がある場合は、確かなものだけをご案内します。', link_ids: ['service', 'safety'], card_ids: [], suggest_consult: false, followups: ['ほかにお引き受けしないことは？'], category: '対応範囲' };
   }
-  return { language: 'ja', found: false, answer: '', link_ids: [], suggest_consult: true, category: 'その他' };
+  return { language: 'ja', found: false, answer: '', link_ids: [], card_ids: [], suggest_consult: true, followups: [], category: 'その他' };
 }
 
 // 受注：見本の注文書を使ったときは、その見本の中身を「読めた」ことにする。それ以外の写真は見本を順に返す

@@ -37,6 +37,18 @@ export function pricingText(key) {
   return `${trial} → ${cont}。${RENEWAL}。効果は約束せず、お試しで御社の数字を測ります（${TAX_NOTE}）。`;
 }
 
+/** チャットボットの料金カード用：主な料金を表の行にする（メニュー名の括弧書きは省く） */
+export function pricingRows() {
+  const rows = [
+    { name: '無料相談（60分）', price: '無料' },
+    { name: `${TRIAL.name}（${TRIAL.text}）`, price: man(TRIAL.price) },
+  ];
+  for (const m of Object.values(MENUS)) {
+    rows.push({ name: m.name.replace(/（.*?）/g, ''), price: `${m.initial ? `初期${man(m.initial)}＋` : ''}月${man(m.monthly)}` });
+  }
+  return { rows, note: `${TAX_NOTE}。${CREDIT}` };
+}
+
 /** チャットボットの知識用：料金の全体を文章にする */
 export function pricingKnowledge() {
   const lines = [`${TAX_NOTE}。無料相談（60分）は無料です。`, `${TRIAL.name}：${man(TRIAL.price)}（${TRIAL.text}）。初期費用のあるメニューでは、${CREDIT}。`];

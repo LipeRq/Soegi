@@ -15,6 +15,56 @@
         "about": { "label": "事業者概要", "href": "https://withsoegi.jp/about/" },
         "contact": { "label": "お問い合わせ", "href": "https://withsoegi.jp/contact/" }
       },
+      "cards": {
+        "price": {
+          "type": "price", "about": "料金の一覧（無料相談・お試し導入・月額のメニュー）を表で見せる", "title": "料金の一覧", "rows": "__PRICING__",
+          "link": { "label": "料金をくわしく見る", "href": "https://withsoegi.jp/price/" }
+        },
+        "flow": {
+          "type": "steps", "about": "進め方（無料相談から続けるかの判断まで）を4つの段階で見せる", "title": "進め方",
+          "steps": [
+            { "label": "無料相談", "text": "60分・無料。どの作業に、誰が、週に何時間かけているかを伺います" },
+            { "label": "お試し導入", "text": "1業務・1ヶ月。選んだ業務を仕組み化し、実際の業務で使っていただきます" },
+            { "label": "結果を見て決める", "text": "使ってみた結果を一緒に確かめ、続けるか終了するかを決めます" },
+            { "label": "続ける場合", "text": "3ヶ月ごとに、結果を見て続けるかを一緒に決めます" }
+          ],
+          "link": { "label": "進め方をくわしく見る", "href": "https://withsoegi.jp/graduate/" }
+        },
+        "samples": {
+          "type": "gallery", "about": "ホームページの見本6種類を、画像つきで横に並べて見せる", "title": "ホームページの見本（6種類）",
+          "items": [
+            { "title": "最新・クラウドサービス", "sub": "ミツミル（見積書の下書きサービス）", "href": "https://withsoegi.jp/demo/samples/a-mitsumiru/", "img": "https://withsoegi.jp/demo/samples/a-mitsumiru/thumb.webp" },
+            { "title": "テクノロジー・ものづくり", "sub": "月山テクノワークス（精密部品の加工工場）", "href": "https://withsoegi.jp/demo/samples/b-gassan-techno/", "img": "https://withsoegi.jp/demo/samples/b-gassan-techno/thumb.webp" },
+            { "title": "動き・物語", "sub": "べにさや農園（さくらんぼ園とジャム工房）", "href": "https://withsoegi.jp/demo/samples/c-benisaya/", "img": "https://withsoegi.jp/demo/samples/c-benisaya/thumb.webp" },
+            { "title": "スタイリッシュ", "sub": "hair studio NAGORI（美容室）", "href": "https://withsoegi.jp/demo/samples/d-nagori/", "img": "https://withsoegi.jp/demo/samples/d-nagori/thumb.webp" },
+            { "title": "自然・和", "sub": "湯の宿 しづく庵（温泉旅館）", "href": "https://withsoegi.jp/demo/samples/e-shizukuan/", "img": "https://withsoegi.jp/demo/samples/e-shizukuan/thumb.webp" },
+            { "title": "堅実・読みやすさ", "sub": "木のいえ 稲穂工務店（工務店）", "href": "https://withsoegi.jp/demo/samples/f-inaho/", "img": "https://withsoegi.jp/demo/samples/f-inaho/thumb.webp" }
+          ],
+          "note": "どれも架空の会社でつくった見本です",
+          "link": { "label": "見本の一覧を見る", "href": "https://withsoegi.jp/demo/#samples" }
+        },
+        "contact": {
+          "type": "contact", "about": "問い合わせ先（申し込みフォーム・電話・メール）と受付時間を見せる", "title": "お問い合わせ",
+          "items": [
+            { "kind": "form", "label": "申し込みフォーム（日時を選べます）", "href": "https://withsoegi.jp/contact/" },
+            { "kind": "tel", "label": "080-9018-2777", "href": "tel:08090182777" },
+            { "kind": "mail", "label": "info@withsoegi.jp", "href": "mailto:info@withsoegi.jp" }
+          ],
+          "note": "受付 9:00〜19:00（平日・土日とも）。「うちの場合はどうか」だけでも構いません"
+        }
+      },
+      "pages": {
+        "/": "トップページ",
+        "/price/": "料金",
+        "/graduate/": "業務の仕組みづくり（進め方）",
+        "/monthly/": "月額サービス",
+        "/one-off/": "単発のご依頼",
+        "/safety/": "安心のために（情報の取り扱い・よくあるご質問）",
+        "/about/": "事業者概要",
+        "/contact/": "無料相談のお申し込み",
+        "/demo/": "デモ",
+        "/sites/": "ホームページの見本"
+      },
       "sections": [
         { "id": "service", "heading": "Nodus Consultingがすること", "text": "山形の中小企業の仕事の流れを伺い、手間のかかっている所を一緒に見つけます。いまお使いのExcelやメールを生かしながら、ITを使って仕事に合う仕組みをつくり、社内に根付かせます。進め方は、伺う → 見つける → 設計する → 入れて、直す。自動化が合わない作業は、無理に自動化しません。" },
         { "id": "service", "heading": "たとえば、こんな作業から", "text": "見積書・請求書の下書き（これまでの見積書を読み込ませ、品目と金額の下書きが出る形）、求人原稿・募集文、問い合わせ・メールへの返信、データの転記や集計、社内の資料を探して答える仕組み、外国人のお客さま・外国人スタッフ向けの多言語の案内。どこから始めるかは、お話を伺ってから決めます。" },

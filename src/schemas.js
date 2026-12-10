@@ -450,10 +450,13 @@ export const SITE_TOOL = {
       found: { type: 'boolean', description: 'サイトの内容で答えられれば true' },
       answer: { type: 'string', description: '質問と同じ言語の答え。3〜5文。サイトに書いてあることだけ' },
       link_ids: { type: 'array', items: { type: 'string' }, description: '答えに関係するページの id（一覧にあるものだけ）' },
+      card_ids: { type: 'array', items: { type: 'string' }, description: '答えと一緒に見せるカードの id（一覧にあるものだけ。最大2つ。役立たなければ空）' },
       suggest_consult: { type: 'boolean', description: '相談・問い合わせへの案内が役立つなら true' },
+      followups: { type: 'array', items: { type: 'string' }, description: '訪問者が次に聞きそうな質問（質問と同じ言語で2〜3個。サイトの内容で答えられるものだけ）' },
       category: { type: 'string', description: '質問の種類（料金／進め方／対応範囲／会社のこと／その他 など、短く日本語で）' },
     },
-    required: ['language', 'found', 'answer', 'link_ids', 'suggest_consult', 'category'],
+    // found → answer の順に書かせる（答えを少しずつ画面に出すとき、先に found を読むため）
+    required: ['language', 'found', 'answer', 'link_ids', 'card_ids', 'suggest_consult', 'followups', 'category'],
   },
 };
 
@@ -464,7 +467,10 @@ export function validateSiteAnswer(raw) {
     found: bool(raw.found, 'found'),
     answer: str(raw.answer, 1500),
     link_ids: arr(raw.link_ids, 'link_ids', 5).map((x) => str(x, 40)),
+    // 後から足した2つは、無くても答えとしては使える（古い形・LINE からの呼び出し）
+    card_ids: arr(raw.card_ids ?? [], 'card_ids', 4).map((x) => str(x, 40)),
     suggest_consult: bool(raw.suggest_consult ?? false, 'suggest_consult'),
+    followups: arr(raw.followups ?? [], 'followups', 5).map((x) => str(x, 80)),
     category: str(raw.category, 30),
   };
 }

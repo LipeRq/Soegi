@@ -52,8 +52,9 @@ async function postJson(url, headers, body) {
 
 // ---- DeepSeek（OpenAI互換） ------------------------------------------------
 
-async function callDeepSeek(env, { tool, system, userText, imageBase64, maxTokens = 2000 }) {
-  if (!env.DEEPSEEK_API_KEY) throw new AIError('DEEPSEEK_API_KEY が未設定です');
+const deepSeekUrl = (env) => `${env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com'}/chat/completions`;
+
+function deepSeekBody(env, { tool, system, userText, imageBase64, maxTokens = 2000 }) {
   const model = imageBase64
     ? (env.DEEPSEEK_VISION_MODEL || 'deepseek-v4-flash-vision-exp')
     : (env.DEEPSEEK_TEXT_MODEL || 'deepseek-v4-flash');
@@ -61,28 +62,111 @@ async function callDeepSeek(env, { tool, system, userText, imageBase64, maxToken
   if (imageBase64) {
     content.push({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${imageBase64}` } });
   }
-  const data = await postJson(
-    `${env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com'}/chat/completions`,
-    { authorization: `Bearer ${env.DEEPSEEK_API_KEY}` },
-    {
-      model,
-      temperature: 0,
-      // 思考モードでは tool_choice の強制が 400 になる（Thinking mode does not support this tool_choice）。画像用モデルには付けない。
-      ...(imageBase64 ? {} : { thinking: { type: 'disabled' } }),
-      max_tokens: maxTokens,
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content },
-      ],
-      tools: [{ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.schema } }],
-      tool_choice: { type: 'function', function: { name: tool.name } },
-    },
-  );
+  return {
+    model,
+    temperature: 0,
+    // 思考モードでは tool_choice の強制が 400 になる（Thinking mode does not support this tool_choice）。画像用モデルには付けない。
+    ...(imageBase64 ? {} : { thinking: { type: 'disabled' } }),
+    max_tokens: maxTokens,
+    messages: [
+      { role: 'system', content: system },
+      { role: 'user', content },
+    ],
+    tools: [{ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.schema } }],
+    tool_choice: { type: 'function', function: { name: tool.name } },
+  };
+}
+
+async function callDeepSeek(env, req) {
+  if (!env.DEEPSEEK_API_KEY) throw new AIError('DEEPSEEK_API_KEY が未設定です');
+  const data = await postJson(deepSeekUrl(env), { authorization: `Bearer ${env.DEEPSEEK_API_KEY}` }, deepSeekBody(env, req));
   const msg = data?.choices?.[0]?.message;
   const args = msg?.tool_calls?.[0]?.function?.arguments;
   if (typeof args === 'string') return parseJson(args);
   // ツール呼び出しにならなかった場合は本文のJSONを拾う
   if (typeof msg?.content === 'string') return parseJson(msg.content);
+  throw new AIError('外部のサービスの応答に結果がありませんでした');
+}
+
+/**
+ * extractStructured と同じ結果を、途中経過を受け取りながら得る。
+ * onUpdate には、それまでに届いたJSONの文字列（途中まで）を毎回渡す。
+ * DeepSeek だけ本当に少しずつ受け取る。Claude は一度に受け取って1回だけ渡す。
+ * mock は画面の確認用に、少しずつ届いたように見せる。
+ * @param {object} env
+ * @param {object} req extractStructured と同じ
+ * @param {(partial:string)=>void} onUpdate
+ * @returns {Promise<object>} AIが返した生のJSON（検証は呼び出し側）
+ */
+export async function streamStructured(env, req, onUpdate) {
+  const provider = (env.AI_PROVIDER || 'deepseek').toLowerCase();
+  if (provider === 'deepseek') return streamDeepSeek(env, req, onUpdate);
+  const result = await extractStructured(env, req);
+  const text = JSON.stringify(result);
+  if (provider === 'mock') {
+    for (let i = 8; i < text.length; i += 8) {
+      onUpdate(text.slice(0, i));
+      await new Promise((r) => setTimeout(r, Number(env.MOCK_STREAM_DELAY_MS ?? 30)));
+    }
+  }
+  onUpdate(text);
+  return result;
+}
+
+async function streamDeepSeek(env, req, onUpdate) {
+  if (!env.DEEPSEEK_API_KEY) throw new AIError('DEEPSEEK_API_KEY が未設定です');
+  let res;
+  try {
+    res = await fetch(deepSeekUrl(env), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${env.DEEPSEEK_API_KEY}` },
+      body: JSON.stringify({ ...deepSeekBody(env, req), stream: true }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    throw new AIError('外部のサービスに接続できませんでした');
+  }
+  if (!res.ok || !res.body) throw new AIError(`外部のサービスがエラーを返しました（${res.status}）`, res.status);
+
+  let args = '';
+  let content = '';
+  let buf = '';
+  const decoder = new TextDecoder();
+  const reader = res.body.getReader();
+  const take = (line) => {
+    if (!line.startsWith('data:')) return false;
+    const payload = line.slice(5).trim();
+    if (payload === '[DONE]') return true;
+    let chunk;
+    try { chunk = JSON.parse(payload); } catch { return false; }
+    const delta = chunk?.choices?.[0]?.delta;
+    const piece = delta?.tool_calls?.[0]?.function?.arguments;
+    if (typeof piece === 'string' && piece) { args += piece; onUpdate(args); }
+    else if (typeof delta?.content === 'string' && delta.content && !args) { content += delta.content; onUpdate(content); }
+    return false;
+  };
+  try {
+    let done = false;
+    while (!done) {
+      const { value, done: end } = await reader.read();
+      if (end) break;
+      buf += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (take(line)) { done = true; break; }
+      }
+    }
+    if (!done && buf.trim()) take(buf.trim());
+  } catch {
+    throw new AIError('外部のサービスとの通信が途中で切れました');
+  } finally {
+    reader.releaseLock();
+  }
+  // ツール呼び出しにならなかった場合は本文のJSONを拾う
+  if (args) return parseJson(args);
+  if (content) return parseJson(content);
   throw new AIError('外部のサービスの応答に結果がありませんでした');
 }
 

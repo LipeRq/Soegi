@@ -3,7 +3,7 @@
 //
 //   パスワードが必要（demo.withsoegi.jp の中のデモ）：/api/verify /api/receipt /api/timecard /api/order /api/knowledge /api/knowledge-own /api/report /api/monthly-comment
 //   LINE（署名で確かめる）：/line/webhook
-//   公開（サイトから使うデモ）：/api/public-config /api/inn-reply /api/inn-review /api/inn-faq /api/site-chat
+//   公開（サイトから使うデモ）：/api/public-config /api/inn-reply /api/inn-review /api/inn-faq /api/site-chat /api/site-chat-stream
 
 import { AIError } from './ai.js';
 import { json, err, readJson, HttpError } from './http.js';
@@ -14,7 +14,7 @@ import { knowledgeOwn, knowledgeOwnStatus } from './demos/own.js';
 import { report } from './demos/report.js';
 import { monthlyComment } from './demos/monthly.js';
 import { innReply, innFaq, innReview, FREE_MAX, FREE_PER_DAY, REVIEW_FREE_MAX } from './demos/inn.js';
-import { siteChat, CHAT_MAX } from './demos/sitechat.js';
+import { siteChat, siteChatStream, CHAT_MAX } from './demos/sitechat.js';
 import { lineWebhook } from './demos/line.js';
 import { inquiry } from './demos/inquiry.js';
 
@@ -36,6 +36,8 @@ const PUBLIC = {
   '/api/inn-review': { max: 16384, run: (env, body, ip) => innReview(env, body, ip) },
   '/api/inn-faq': { max: 1024, run: (env) => innFaq(env) },
   '/api/site-chat': { max: 16384, run: (env, body, ip) => siteChat(env, body, ip), cors: true },
+  // 答えを少しずつ返す（Server-Sent Events）。回数・入力の確認は返し始める前に済ませる
+  '/api/site-chat-stream': { max: 16384, run: (env, body, ip, ctx) => siteChatStream(env, body, ip, ctx), cors: true, stream: true },
   '/api/inquiry': { max: 8192, run: (env, body, ip) => inquiry(env, body, ip), cors: true },
 };
 
@@ -79,7 +81,13 @@ export default {
 
     try {
       const body = await readJson(request, route.max);
-      const data = await route.run(env, body, ip);
+      const data = await route.run(env, body, ip, ctx);
+      if (route.stream) {
+        return new Response(data, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...cors },
+        });
+      }
       return path === '/api/verify' ? json({ ok: true }) : json({ ok: true, data }, 200, cors);
     } catch (e) {
       if (e instanceof HttpError) return err(e.status, e.message, cors);
