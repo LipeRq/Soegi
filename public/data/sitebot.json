@@ -33,12 +33,12 @@
         "samples": {
           "type": "gallery", "about": "ホームページの見本6種類を、画像つきで横に並べて見せる", "title": "ホームページの見本（6種類）",
           "items": [
-            { "title": "最新・クラウドサービス", "sub": "ミツミル（見積書の下書きサービス）", "href": "https://withsoegi.jp/demo/samples/a-mitsumiru/", "img": "https://withsoegi.jp/demo/samples/a-mitsumiru/thumb.webp" },
-            { "title": "テクノロジー・ものづくり", "sub": "月山テクノワークス（精密部品の加工工場）", "href": "https://withsoegi.jp/demo/samples/b-gassan-techno/", "img": "https://withsoegi.jp/demo/samples/b-gassan-techno/thumb.webp" },
-            { "title": "動き・物語", "sub": "べにさや農園（さくらんぼ園とジャム工房）", "href": "https://withsoegi.jp/demo/samples/c-benisaya/", "img": "https://withsoegi.jp/demo/samples/c-benisaya/thumb.webp" },
-            { "title": "スタイリッシュ", "sub": "hair studio NAGORI（美容室）", "href": "https://withsoegi.jp/demo/samples/d-nagori/", "img": "https://withsoegi.jp/demo/samples/d-nagori/thumb.webp" },
-            { "title": "自然・和", "sub": "湯の宿 しづく庵（温泉旅館）", "href": "https://withsoegi.jp/demo/samples/e-shizukuan/", "img": "https://withsoegi.jp/demo/samples/e-shizukuan/thumb.webp" },
-            { "title": "堅実・読みやすさ", "sub": "木のいえ 稲穂工務店（工務店）", "href": "https://withsoegi.jp/demo/samples/f-inaho/", "img": "https://withsoegi.jp/demo/samples/f-inaho/thumb.webp" }
+            { "title": "最新・クラウドサービス", "short": "クラウドサービス", "sub": "ミツミル（見積書の下書きサービス）", "href": "https://withsoegi.jp/demo/samples/a-mitsumiru/", "img": "/img/samples/a-mitsumiru.webp" },
+            { "title": "テクノロジー・ものづくり", "short": "精密部品の工場", "sub": "月山テクノワークス（精密部品の加工工場）", "href": "https://withsoegi.jp/demo/samples/b-gassan-techno/", "img": "/img/samples/b-gassan-techno.webp" },
+            { "title": "動き・物語", "short": "農園とジャム工房", "sub": "べにさや農園（さくらんぼ園とジャム工房）", "href": "https://withsoegi.jp/demo/samples/c-benisaya/", "img": "/img/samples/c-benisaya.webp" },
+            { "title": "スタイリッシュ", "short": "美容室", "sub": "hair studio NAGORI（美容室）", "href": "https://withsoegi.jp/demo/samples/d-nagori/", "img": "/img/samples/d-nagori.webp" },
+            { "title": "自然・和", "short": "温泉旅館", "sub": "湯の宿 しづく庵（温泉旅館）", "href": "https://withsoegi.jp/demo/samples/e-shizukuan/", "img": "/img/samples/e-shizukuan.webp" },
+            { "title": "堅実・読みやすさ", "short": "工務店", "sub": "木のいえ 稲穂工務店（工務店）", "href": "https://withsoegi.jp/demo/samples/f-inaho/", "img": "/img/samples/f-inaho.webp" }
           ],
           "note": "どれも架空の会社でつくった見本です",
           "link": { "label": "見本の一覧を見る", "href": "https://withsoegi.jp/demo/#samples" }
@@ -70,19 +70,18 @@
         "lead": "山形の中小企業の、業務改善とデータ活用をお手伝いしています。料金・進め方・できることなど、何でもお尋ねください。",
         "services_title": "ご依頼は、3種類です",
         "services": [
-          { "icon": "flow", "title": "業務の仕組みづくり", "sub": "手作業を減らす（経理・労務など）", "text": "手作業を見直して短くし、手順書を残して引き渡します。", "price": "お試し5万円・続ける場合は月5万円", "href": "https://withsoegi.jp/graduate/", "ask": "業務の仕組みづくりでは、何をしてもらえる？" },
-          { "icon": "chat", "title": "月額サービス", "sub": "社内ナレッジ検索・宿の多言語対応・Webチャットボット", "text": "資料やサイトの変更に合わせて、答えの内容も更新し続けます。", "price": "初期10万円〜＋月2万円〜", "href": "https://withsoegi.jp/monthly/", "ask": "月額サービスには、何がある？" },
-          { "icon": "box", "title": "単発のご依頼", "sub": "見える化パック・小さなツール・社内研修・ホームページ制作", "text": "決まった成果物をお渡しして終わる、単発のご依頼です。", "price": "3万円〜", "href": "https://withsoegi.jp/one-off/", "ask": "単発のご依頼では、何を頼める？" }
+          { "icon": "flow", "title": "業務の仕組みづくり", "ask": "業務の仕組みづくりでは、何をしてもらえる？" },
+          { "icon": "chat", "title": "月額サービス", "ask": "月額サービスには、何がある？" },
+          { "icon": "box", "title": "単発のご依頼", "ask": "単発のご依頼では、何を頼める？" }
         ],
-        "services_note": "表示は税抜です",
         "showcase_title": "動くデモと、ホームページの見本",
         "showcase_note": "どれも架空の会社・データでつくっています",
         "showcase": [
-          { "art": "receipt", "tag": "デモ", "title": "レシートを読み取って、Excelにまとめる", "sub": "入力と集計の手間を減らす", "href": "https://demo.withsoegi.jp/" },
-          { "art": "timecard", "tag": "デモ", "title": "打刻データから、残業時間を集計する", "sub": "月の途中で、上限に近い人が分かります", "href": "https://demo.withsoegi.jp/" },
-          { "art": "report", "tag": "デモ", "title": "売上の表から、月次の報告書をつくる", "sub": "前年と並べたA4・1枚の報告書", "href": "https://demo.withsoegi.jp/" },
-          { "art": "knowledge", "tag": "デモ", "title": "社内ナレッジ検索", "sub": "手順書や見積書をもとに、根拠をつけて答えます", "href": "https://demo.withsoegi.jp/" },
-          { "art": "inn", "tag": "デモ", "title": "宿の多言語対応", "sub": "台湾・英語・韓国語の問い合わせに、返信の下書き", "href": "https://demo.withsoegi.jp/inn.html" },
+          { "img": "/img/demos/receipt.webp", "tag": "デモ", "title": "レシートの読み取り", "href": "https://demo.withsoegi.jp/" },
+          { "img": "/img/demos/timecard.webp", "tag": "デモ", "title": "残業時間の集計", "href": "https://demo.withsoegi.jp/" },
+          { "img": "/img/demos/report.webp", "tag": "デモ", "title": "月次の報告書", "href": "https://demo.withsoegi.jp/" },
+          { "img": "/img/demos/knowledge.webp", "tag": "デモ", "title": "社内ナレッジ検索", "href": "https://demo.withsoegi.jp/" },
+          { "img": "/img/demos/inn.webp", "tag": "デモ", "title": "宿の多言語対応", "href": "https://demo.withsoegi.jp/inn.html" },
           "__SAMPLES__"
         ]
       },

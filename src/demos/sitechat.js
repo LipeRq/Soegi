@@ -92,7 +92,7 @@ export function siteHome(key) {
   if (!p?.home) return null;
   const samples = p.cards?.samples?.items ?? [];
   const showcase = p.home.showcase.flatMap((x) => (x === '__SAMPLES__'
-    ? samples.map((s) => ({ img: s.img, tag: 'ホームページの見本', title: s.title, sub: s.sub, href: s.href }))
+    ? samples.map((s) => ({ img: s.img, tag: '見本', title: s.short || s.title, href: s.href }))
     : [x]));
   return { name: p.name, ...p.home, showcase };
 }
