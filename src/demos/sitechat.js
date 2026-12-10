@@ -81,6 +81,22 @@ function siteRequest(p, message, historyRaw, path) {
 
 const profileOf = (key) => PROFILES[key] ?? PROFILES.soegi;
 
+/**
+ * チャットの最初の画面（できること・デモと見本）。固定のデータだけを返す（モデルは使わない）
+ * 見本は、カード（samples）と同じ一覧を使う
+ * @param {string} key プロフィール
+ * @returns {object|null} 最初の画面が無いプロフィールは null
+ */
+export function siteHome(key) {
+  const p = PROFILES[key];
+  if (!p?.home) return null;
+  const samples = p.cards?.samples?.items ?? [];
+  const showcase = p.home.showcase.flatMap((x) => (x === '__SAMPLES__'
+    ? samples.map((s) => ({ img: s.img, tag: 'ホームページの見本', title: s.title, sub: s.sub, href: s.href }))
+    : [x]));
+  return { name: p.name, ...p.home, showcase };
+}
+
 /** AIに答えさせて、サイトの内容と照合した形にする（回数の制限は呼び出し側で）。LINE からも使う */
 export async function answerSite(env, profileKey, message, historyRaw = [], path = '') {
   const p = profileOf(profileKey);

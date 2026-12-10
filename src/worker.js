@@ -3,7 +3,7 @@
 //
 //   パスワードが必要（demo.withsoegi.jp の中のデモ）：/api/verify /api/receipt /api/timecard /api/order /api/knowledge /api/knowledge-own /api/report /api/monthly-comment
 //   LINE（署名で確かめる）：/line/webhook
-//   公開（サイトから使うデモ）：/api/public-config /api/inn-reply /api/inn-review /api/inn-faq /api/site-chat /api/site-chat-stream
+//   公開（サイトから使うデモ）：/api/public-config /api/inn-reply /api/inn-review /api/inn-faq /api/site-chat /api/site-chat-stream /api/site-home
 
 import { AIError } from './ai.js';
 import { json, err, readJson, HttpError } from './http.js';
@@ -14,7 +14,7 @@ import { knowledgeOwn, knowledgeOwnStatus } from './demos/own.js';
 import { report } from './demos/report.js';
 import { monthlyComment } from './demos/monthly.js';
 import { innReply, innFaq, innReview, FREE_MAX, FREE_PER_DAY, REVIEW_FREE_MAX } from './demos/inn.js';
-import { siteChat, siteChatStream, CHAT_MAX } from './demos/sitechat.js';
+import { siteChat, siteChatStream, siteHome, CHAT_MAX } from './demos/sitechat.js';
 import { lineWebhook } from './demos/line.js';
 import { inquiry } from './demos/inquiry.js';
 
@@ -65,6 +65,12 @@ export default {
         turnstileSiteKey: env.TURNSTILE_SITEKEY || '',
         innFreeMax: FREE_MAX, innFreePerDay: FREE_PER_DAY, innReviewMax: REVIEW_FREE_MAX, chatMax: CHAT_MAX,
       });
+    }
+    // チャットの最初の画面（固定のデータ）。サイトから GET で読むので、CORS を付けて少しの間キャッシュさせる
+    if (path === '/api/site-home' && request.method === 'GET') {
+      const homeCors = corsHeaders(request, env);
+      const home = siteHome(url.searchParams.get('profile') || 'soegi');
+      return home ? json({ ok: true, data: home }, 200, { ...homeCors, 'cache-control': 'public, max-age=300' }) : err(404, 'not found', homeCors);
     }
     if (!route) return err(404, 'not found');
     if (request.method !== 'POST') return err(405, 'POST のみ受け付けます', cors);

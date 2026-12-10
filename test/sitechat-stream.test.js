@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readPartialString, readPartialBool } from '../src/core/partial.js';
 import { pageLabel, cleanFollowups, finalizeSiteAnswer } from '../src/core/sitebot.js';
 import { validateSiteAnswer } from '../src/schemas.js';
-import { siteChatStream, siteChat, loadProfiles } from '../src/demos/sitechat.js';
+import { siteChatStream, siteChat, loadProfiles, siteHome } from '../src/demos/sitechat.js';
 import { pricingRows } from '../public/js/pricing.js';
 
 const MOCK = { AI_PROVIDER: 'mock', MOCK_STREAM_DELAY_MS: 0 };
@@ -108,6 +108,32 @@ test('料金カードの行は pricing.js から作る', () => {
   assert.ok(rows.some((r) => r.name === '社内ナレッジ検索' && r.price === '初期15万円＋月5万円'));
   assert.match(note, /税抜/);
   assert.deepEqual(profiles.soegi.cards.price.rows, rows);
+});
+
+// ---- 最初の画面 -----------------------------------------------------------------------
+
+test('最初の画面：3種類のご依頼と、デモ5件＋見本6件。「AI」の語は無い', () => {
+  const h = siteHome('soegi');
+  assert.deepEqual(h.services.map((s) => s.title), ['業務の仕組みづくり', '月額サービス', '単発のご依頼']);
+  for (const s of h.services) assert.match(s.href, /^https:\/\/withsoegi\.jp\//);
+  assert.equal(h.showcase.filter((x) => x.tag === 'デモ').length, 5);
+  const samples = h.showcase.filter((x) => x.tag === 'ホームページの見本');
+  assert.equal(samples.length, 6);
+  assert.deepEqual(samples.map((x) => x.href), profiles.soegi.cards.samples.items.map((x) => x.href));
+  for (const x of h.showcase) assert.ok(x.art || /^https:\/\/withsoegi\.jp\/.+\.webp$/.test(x.img), x.title);
+  assert.ok(!h.showcase.includes('__SAMPLES__'));
+  assert.doesNotMatch(JSON.stringify(h), /(?<![A-Za-z])AI(?![A-Za-z])|ＡＩ/);
+  assert.equal(siteHome('yado'), null);
+  assert.equal(siteHome('nope'), null);
+});
+
+test('最初の画面の料金は、料金の置き場所（pricing.js）と食い違わない', () => {
+  const h = siteHome('soegi');
+  const rows = Object.fromEntries(profiles.soegi.cards.price.rows.map((r) => [r.name, r.price]));
+  assert.match(h.services[0].price, new RegExp(rows['お試し導入（1業務・1ヶ月）']));
+  assert.match(h.services[0].price, new RegExp(rows['手作業を減らす']));
+  assert.match(h.services[1].price, /初期10万円〜＋月2万円〜/);
+  assert.equal(rows.Webチャットボット, '初期10万円＋月2万円'); // 月額サービスでいちばん安いもの
 });
 
 // ---- 少しずつ返す -----------------------------------------------------------------------
