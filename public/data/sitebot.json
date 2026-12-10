@@ -74,6 +74,13 @@
           { "icon": "chat", "title": "月額サービス", "ask": "月額サービスには、何がある？" },
           { "icon": "box", "title": "単発のご依頼", "ask": "単発のご依頼では、何を頼める？" }
         ],
+        "quick": [
+          { "label": "料金", "ask": "料金はいくら？" },
+          { "label": "進め方", "ask": "進め方を教えて" },
+          { "label": "デモ・見本", "ask": "ホームページの見本を見たい" },
+          { "label": "対応地域", "ask": "対応地域はどこ？" },
+          { "label": "無料相談", "href": "https://withsoegi.jp/contact/" }
+        ],
         "showcase_title": "動くデモと、ホームページの見本",
         "showcase_note": "どれも架空の会社・データでつくっています",
         "showcase": [

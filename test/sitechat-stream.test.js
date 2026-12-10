@@ -122,6 +122,9 @@ test('最初の画面：3種類のご依頼（ボタン）と、デモ5件＋見
   assert.equal(samples.length, 6);
   assert.deepEqual(samples.map((x) => x.href), profiles.soegi.cards.samples.items.map((x) => x.href));
   assert.ok(!h.showcase.includes('__SAMPLES__'));
+  // 会話中に入力欄の上に出す帯：質問か、サイトへのリンクのどちらか
+  assert.ok(h.quick.length >= 3);
+  for (const q of h.quick) assert.ok(q.label && (q.ask || /^https:\/\/withsoegi\.jp\//.test(q.href)), q.label);
   assert.doesNotMatch(JSON.stringify(h), /(?<![A-Za-z])AI(?![A-Za-z])|ＡＩ/);
   assert.equal(siteHome('yado'), null);
   assert.equal(siteHome('nope'), null);

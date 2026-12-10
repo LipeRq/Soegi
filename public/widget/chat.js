@@ -66,7 +66,7 @@
       --teal: #1A6D73; --teal-h: #14565B; --teal-t: #1A6D73; --soft: #DCF0F0; --soft-ink: #104A4F;
       --ink: #1B2428; --ink2: #44525A; --ink3: #5A676E; --line: #D5DDDF; --line2: #E6ECED;
       --surface: #FFFFFF; --sunk: #EEF2F1; --glass: rgba(244,248,248,.94); --glass-a: rgba(236,244,244,.68); --focus: rgba(26,109,115,.35); --err: #FBEFF1;
-      --hd: #124F55; --tint: rgba(196,228,228,.55); --lift: 0 1px 2px rgba(16,74,79,.06), 0 10px 24px -14px rgba(16,74,79,.45);
+      --hd: #124F55; --tint: rgba(196,228,228,.55); --bubble: rgba(255,255,255,.74); --bubble-u: rgba(26,109,115,.9); --cardg: rgba(255,255,255,.84); --lift: 0 1px 2px rgba(16,74,79,.06), 0 10px 24px -14px rgba(16,74,79,.45);
       --shadow: 0 1px 2px rgba(29,35,39,.06), 0 28px 56px -20px rgba(16,58,62,.45);
       --mo: 0px; --ease: cubic-bezier(.22,.8,.24,1);
       --head: "Zen Maru Gothic", "BIZ UDPGothic", "Hiragino Maru Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
@@ -78,7 +78,7 @@
       --teal: #1B767D; --teal-h: #18686E; --teal-t: #7FD3D8; --soft: #17302F; --soft-ink: #CFEFF0;
       --ink: #E7ECEE; --ink2: #BAC3C8; --ink3: #98A3A9; --line: #313A3F; --line2: #262D31;
       --surface: #20272B; --sunk: #20262A; --glass: rgba(20,26,29,.95); --glass-a: rgba(20,26,29,.74); --focus: rgba(127,211,216,.4); --err: #3A1F25;
-      --hd: #0E3A3F; --tint: rgba(23,64,66,.5); --lift: 0 1px 2px rgba(0,0,0,.3), 0 10px 24px -14px rgba(0,0,0,.7);
+      --hd: #0E3A3F; --tint: rgba(23,64,66,.5); --bubble: rgba(36,44,48,.74); --bubble-u: rgba(27,118,125,.9); --cardg: rgba(32,39,43,.86); --lift: 0 1px 2px rgba(0,0,0,.3), 0 10px 24px -14px rgba(0,0,0,.7);
       --shadow: 0 1px 2px rgba(0,0,0,.3), 0 28px 56px -18px rgba(0,0,0,.75);
     }
     @media (max-width: 639.98px) { .root { bottom: calc(16px + var(--mo) + env(safe-area-inset-bottom, 0px)); right: 12px; } }
@@ -232,6 +232,27 @@
     .chip:hover { border-color: var(--teal-t); background: var(--soft); }
     .sug { display: flex; flex-wrap: wrap; gap: 7px; padding: 0 16px 10px; }
 
+    /* 会話の欄と「最新へ」 */
+    .logwrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .jump { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 14px;
+      border: 1px solid var(--line); border-radius: 17px; background: var(--cardg); color: var(--teal-t); font-size: 12.5px; font-weight: 700; box-shadow: var(--lift); animation: rise 240ms var(--ease) both; }
+    .jump svg { width: 14px; height: 14px; transform: rotate(90deg); }
+    .jump:hover { border-color: var(--teal-t); }
+    .jump[hidden] { display: none; }
+
+    /* よく使う質問（会話の途中でも、入力欄の上にいつも出す） */
+    .quick { display: flex; gap: 6px; overflow-x: auto; padding: 6px 14px 4px; scrollbar-width: none; }
+    .quick::-webkit-scrollbar { display: none; }
+    .quick::after { content: ""; flex: 0 0 8px; } /* 右端の余白（横に送ったときも詰まらない） */
+    .quick[hidden] { display: none; }
+    .quick button, .quick a { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 3px 12px; border: 1px solid var(--line2); border-radius: 16px;
+      background: var(--cardg); color: var(--ink2); font-size: 12.5px; text-decoration: none; white-space: nowrap; box-shadow: var(--lift); transition: color 200ms, border-color 200ms, background 200ms; }
+    .quick button:hover { color: var(--teal-t); border-color: var(--teal-t); }
+    .quick button:disabled { opacity: .5; cursor: default; }
+    .quick .go { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 700; }
+    .quick .go:hover { background: var(--teal-h); }
+    .quick svg { width: 13px; height: 13px; }
+
     /* 入力 */
     form { margin: 4px 14px 8px; display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 13px; border: 1px solid var(--line2); border-radius: 16px; background: var(--surface); box-shadow: var(--lift); transition: border-color 200ms, box-shadow 200ms; }
     form:focus-within { border-color: var(--teal-t); box-shadow: 0 0 0 3px var(--focus), var(--lift); }
@@ -245,6 +266,14 @@
     .cnt { margin: -4px 18px 4px; text-align: right; font-size: 11px; color: var(--ink3); }
     .cnt[hidden] { display: none; }
     .ft { margin: 0; padding: 0 16px 12px; font-size: 11px; color: var(--ink3); line-height: 1.55; }
+
+    /* 吹き出しとカードも少し透かす（後ろの青緑がほんのり見える）。透かせないブラウザでは白のまま */
+    @supports (backdrop-filter: blur(1px)) {
+      .row.b .bub { background: var(--bubble); backdrop-filter: blur(12px) saturate(1.3); }
+      .row.u .bub { background: var(--bubble-u); backdrop-filter: blur(12px); }
+      .card, .acts a:not(.primary), .links a, .chip { background: var(--cardg); backdrop-filter: blur(10px); }
+      .acts a:not(.primary):hover, .chip:hover { background: var(--soft); }
+    }
 
     @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
     @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
@@ -320,6 +349,10 @@
   const log = el('div', { class: 'log', 'aria-live': 'off' });
   const live = el('div', { class: 'sr', 'aria-live': 'polite' });
   const sug = el('div', { class: 'sug' });
+  const jump = withIcon(el('button', { class: 'jump', type: 'button', hidden: true, onclick: () => log.scrollTo({ top: log.scrollHeight, behavior: reduceMotion.matches ? 'auto' : 'smooth' }) }, '最新へ'), 'arrow', 'beforeend');
+  const logwrap = el('div', { class: 'logwrap' }, log, jump);
+  const quick = el('div', { class: 'quick', hidden: true, role: 'group', 'aria-label': 'よく使う質問' });
+  log.addEventListener('scroll', () => { jump.hidden = log.scrollHeight - log.scrollTop - log.clientHeight < 220; }, { passive: true });
   const input = el('textarea', { rows: '1', maxlength: String(MAX), 'aria-label': '質問', placeholder: '質問を入力（何語でもどうぞ）', autocomplete: 'off', enterkeyhint: 'send' });
   const send = withIcon(el('button', { class: 'send', type: 'submit', 'aria-label': '送る' }), 'send');
   const cnt = el('div', { class: 'cnt', hidden: true, 'aria-hidden': 'true' });
@@ -329,7 +362,7 @@
   const closeBtn = withIcon(el('button', { class: 'ib', type: 'button', 'aria-label': '閉じる', onclick: () => toggle(false) }), 'close');
   const panel = el('div', { class: 'panel closed', id: 'soegi-chat-panel', role: 'dialog', 'aria-label': 'サイトの質問窓口', hidden: true },
     el('div', { class: 'hd' }, avatar(), el('div', { class: 't' }, title, el('small', {}, 'サイトの内容からお答えします')), expBtn, resetBtn, closeBtn),
-    log, live, sug, form, cnt,
+    logwrap, live, sug, quick, form, cnt,
     el('p', { class: 'ft' }, '名前や電話番号などは入力しないでください。自動の答えは間違えることがあります。会話はサーバーに保存せず、このタブを閉じると消えます。'));
   const wrap = el('div', { class: 'root', lang: 'ja' }, nudge, panel, fab); // lang：日本語の文節で折り返すため
   wrap.style.setProperty('--mo', `${mobileOffset}px`);
@@ -529,6 +562,16 @@
     if (a.followups && a.followups.length) add(el('div', { class: 'fu' }, a.followups.map((q, k) => { const b = el('button', { class: 'chip', type: 'button', onclick: () => ask(q) }, q); b.style.setProperty('--d', `${k * 60}ms`); return b; })));
   }
 
+  /** 入力欄の上の帯。会話が始まってから出す（最初の画面には同じ入り口が並んでいるため） */
+  function updateQuick() {
+    const list = homes[profile] && homes[profile].quick;
+    quick.hidden = !(messages.length && Array.isArray(list) && list.length);
+    if (quick.hidden) { quick.replaceChildren(); return; }
+    quick.replaceChildren(...list.map((x) => (x.href
+      ? withIcon(el('a', { class: 'go', ...linkAttrs(x.href) }, x.label), 'arrow', 'beforeend')
+      : el('button', { type: 'button', onclick: () => ask(x.ask) }, x.label))));
+  }
+
   function render() {
     const h = homes[profile];
     log.replaceChildren();
@@ -550,6 +593,7 @@
       log.querySelectorAll('.row, .home > *').forEach((n) => { n.style.animation = 'none'; });
       scrollEnd(true);
     }
+    updateQuick();
   }
 
   // ---- 文字を滑らかに出す ----------------------------------------------------------------------
@@ -603,6 +647,7 @@
     withIcon(send, b ? 'stop' : 'send');
     send.setAttribute('aria-label', b ? '答えを止める' : '送る');
     send.disabled = !b && !input.value.trim();
+    quick.querySelectorAll('button').forEach((n) => { n.disabled = b; });
   }
   function stop() { if (controller) controller.abort(); }
 
@@ -666,6 +711,7 @@
     log.append(u);
     messages.push({ role: 'user', text: q });
     persist();
+    updateQuick();
 
     const r = botRow('');
     const dots = el('div', { class: 'bub typing', role: 'img', 'aria-label': '答えを準備しています' },
