@@ -82,7 +82,6 @@
           { "label": "無料相談", "href": "https://withsoegi.jp/contact/" }
         ],
         "showcase_title": "動くデモと、ホームページの見本",
-        "showcase_note": "どれも架空の会社・データでつくっています",
         "showcase": [
           { "img": "/img/demos/receipt.webp", "tag": "デモ", "title": "レシートの読み取り", "href": "https://demo.withsoegi.jp/" },
           { "img": "/img/demos/timecard.webp", "tag": "デモ", "title": "残業時間の集計", "href": "https://demo.withsoegi.jp/" },

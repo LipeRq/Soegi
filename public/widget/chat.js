@@ -505,10 +505,8 @@
     if (Array.isArray(h.showcase) && h.showcase.length) {
       box.append(stagger(el('section', { class: 'sec' },
         el('h3', {}, h.showcase_title || ''),
-        ...railWithNav(h.showcase.map(showView), h.showcase_title || ''),
-        h.showcase_note ? el('p', { class: 'note' }, h.showcase_note) : null), i++));
+        ...railWithNav(h.showcase.map(showView), h.showcase_title || '')), i++));
     }
-    box.append(stagger(el('section', { class: 'sec' }, el('h3', {}, pageInfo() ? 'このページでよくあるご質問' : 'よくあるご質問'), el('div', { class: 'chips' }, questionChips())), i++));
     return box;
   }
 
