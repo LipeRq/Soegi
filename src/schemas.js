@@ -448,7 +448,7 @@ export const SITE_TOOL = {
     properties: {
       language: { type: 'string', description: '質問の言語（ISO 639-1）' },
       found: { type: 'boolean', description: 'サイトの内容で答えられれば true' },
-      answer: { type: 'string', description: '質問と同じ言語の答え。3〜5文。サイトに書いてあることだけ' },
+      answer: { type: 'string', description: '質問と同じ言語の短い答え。1〜2文（日本語なら80文字くらいまで）。結論から。前置き・締めのあいさつなし。サイトに書いてあることだけ' },
       link_ids: { type: 'array', items: { type: 'string' }, description: '答えに関係するページの id（一覧にあるものだけ）' },
       card_ids: { type: 'array', items: { type: 'string' }, description: '答えと一緒に見せるカードの id（一覧にあるものだけ。最大2つ。役立たなければ空）' },
       suggest_consult: { type: 'boolean', description: '相談・問い合わせへの案内が役立つなら true' },
