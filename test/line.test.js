@@ -59,7 +59,7 @@ test('返信の組み立て：札は最後のメッセージに。長い文は�
   assert.ok(msgs[1].quickReply.items.every((i) => i.action.label.length <= 20 && i.action.type === 'message'));
   assert.equal(textMessage('あ'.repeat(6000)).text.length, TEXT_MAX);
   assert.equal(withQuickReply(Array(8).fill(textMessage('x'))).length, 5);
-  const site = siteAnswerMessages({ answer: '1ヶ月5万円です。', found: true, links: [{ label: '料金', href: 'https://withsoegi.jp/#price' }, { label: '内部', href: '#stay' }], consult: { label: '相談', href: '#contact' } });
+  const site = siteAnswerMessages({ answer: '1ヶ月3万円です。', found: true, links: [{ label: '料金', href: 'https://withsoegi.jp/#price' }, { label: '内部', href: '#stay' }], consult: { label: '相談', href: '#contact' } });
   assert.match(site[0].text, /料金\nhttps:\/\/withsoegi\.jp\/#price/);
   assert.doesNotMatch(site[0].text, /#stay|内部/);
   const none = siteAnswerMessages({ answer: 'サイトには載っていません。', found: false, links: [], consult: { label: '無料相談', href: 'https://withsoegi.jp/#contact' } });

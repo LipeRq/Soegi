@@ -54,7 +54,7 @@ test('途中のJSON：届いた分だけ読み、未完成のエスケープは�
 });
 
 test('途中のJSON：最後まで届けば JSON.parse と同じ文字になる', () => {
-  const answer = 'お試し導入は「1業務・1ヶ月」で5万円です。\n税抜です。\\の記号や"引用"も 😀 含めて同じ。';
+  const answer = 'お試し導入は「1業務・1ヶ月」で3万円です。\n税抜です。\\の記号や"引用"も 😀 含めて同じ。';
   const json = JSON.stringify({ language: 'ja', found: true, answer, link_ids: [] });
   for (let i = 0; i <= json.length; i++) {
     const r = readPartialString(json.slice(0, i), 'answer');
@@ -105,8 +105,8 @@ test('カード：一覧にあるものだけ、説明文を外して2つまで�
 test('料金カードの行は pricing.js から作る', () => {
   const { rows, note } = pricingRows();
   assert.deepEqual(rows[0], { name: '無料相談（60分）', price: '無料' });
-  assert.deepEqual(rows[1], { name: 'お試し導入（1業務・1ヶ月）', price: '5万円' });
-  assert.ok(rows.some((r) => r.name === '社内ナレッジ検索' && r.price === '初期15万円＋月5万円'));
+  assert.deepEqual(rows[1], { name: 'お試し導入（1業務・1ヶ月）', price: '3万円' });
+  assert.ok(rows.some((r) => r.name === '社内ナレッジ検索' && r.price === '初期15万円＋月3万円'));
   assert.match(note, /税抜/);
   assert.deepEqual(profiles.soegi.cards.price.rows, rows);
 });

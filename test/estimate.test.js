@@ -20,13 +20,16 @@ test('金額は、画面に出す時間（小数1桁）×1時間の値段', () =
   assert.equal(at('receipt').monthlyValue, 16500); // 3.3×5,000
   assert.equal(at('receipt', {}, 1500).monthlyValue, 4950);
   assert.equal(at('foreign').monthlyValue, 50000);
-  assert.equal(at('foreign').verdict, 'even'); // ちょうど月5万円
+  assert.equal(at('foreign').verdict, 'over'); // 月3万円を上回る
+  assert.equal(at('knowledge', { asks: 7 }).monthlyValue, 29000); // 5.8時間×5,000円
+  assert.equal(at('knowledge', { asks: 7 }).verdict, 'even'); // ほぼ月3万円
 });
 
 test('年間費用は pricing.js から：初期＋月額×12', () => {
   assert.equal(annualCost('inn'), 150000 + 30000 * 12);
   assert.equal(annualCost('chatbot'), 100000 + 20000 * 12);
-  assert.equal(annualCost('manual'), 50000 * 12);
+  assert.equal(annualCost('manual'), 30000 * 12);
+  assert.equal(annualCost('knowledge'), 150000 + 30000 * 12);
   assert.equal(at('receipt').monthlyFee, MENUS.manual.monthly);
 });
 
@@ -37,12 +40,13 @@ test('元が取れる件数：宿は年7組、チャットボットは年2件（
 });
 
 test('元が取れる時間と判定：月額÷1時間の値段', () => {
-  assert.equal(at('receipt').breakEvenHours, 10); // 5万÷5,000円
-  assert.equal(at('receipt', {}, 1500).breakEvenHours, 33.3);
-  assert.equal(at('receipt').verdict, 'under');
-  assert.equal(at('knowledge', { asks: 20 }).verdict, 'over'); // 16.7時間×5,000円
-  assert.equal(at('knowledge', { asks: 8 }).verdict, 'near'); // 6.7時間 → 33,500円
-  assert.match(verdictText('knowledge', at('knowledge', { asks: 8 })), /あと月3.3時間/);
+  assert.equal(at('receipt').breakEvenHours, 6); // 3万÷5,000円
+  assert.equal(at('receipt', {}, 1500).breakEvenHours, 20);
+  assert.equal(at('receipt').verdict, 'near'); // 3.3時間 → 16,500円
+  assert.equal(at('receipt', {}, 1500).verdict, 'under'); // 4,950円
+  assert.equal(at('knowledge', { asks: 8 }).verdict, 'over'); // 6.7時間 → 33,500円
+  assert.equal(at('knowledge', { asks: 5 }).verdict, 'near'); // 4.2時間 → 21,000円
+  assert.match(verdictText('knowledge', at('knowledge', { asks: 5 })), /あと月1.8時間の削減で月額3万円に届く/);
 });
 
 test('導入後のほうが長いときは0時間として、注意を出す', () => {

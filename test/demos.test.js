@@ -177,7 +177,11 @@ test('チャット：リンクは決めた一覧からだけ。答えられな�
 test('チャット：Nodus版の知識に料金（pricing.js）が入り、宿版は宿の情報から作られる', () => {
   const ps = loadProfiles();
   const price = ps.soegi.sections.find((s) => s.id === 'price').text;
-  assert.match(price, /社内ナレッジ検索.*初期 15万円＋月5万円/);
+  assert.match(price, /社内ナレッジ検索.*初期 15万円＋月3万円/);
+  assert.match(price, /お試し導入：3万円（1業務・1ヶ月）/);
+  assert.match(price, /お試しの3万円を初期費用に充てます/);
+  assert.match(price, /手作業を減らす（経理・労務など）：月3万円/);
+  assert.doesNotMatch(price, /お試し.{0,12}5万円/);
   assert.match(price, /Webチャットボット：初期 10万円＋月2万円/);
   assert.ok(ps.yado.sections.some((s) => s.heading === 'アレルギー'));
   for (const p of Object.values(ps)) for (const s of p.sections) assert.ok(s.id in p.links, `${p.key}:${s.id}`);

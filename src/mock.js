@@ -206,7 +206,7 @@ function siteAnswer(userText) {
   const q = userText.split('今回の質問：').pop();
   const ja = /[ぁ-ん一-龥]/.test(q);
   if (/料金|いくら|price|cost/i.test(q)) {
-    return { language: ja ? 'ja' : 'en', found: true, answer: '（モック）料金はサイトの料金表のとおりです。お試し導入は1業務・1ヶ月で5万円（税抜）です。社内ナレッジ検索は初期15万円＋月5万円です。', link_ids: ['price'], card_ids: ['price'], suggest_consult: true, followups: ['お試し導入には何が含まれる？', '月額をやめたらどうなる？'], category: '料金' };
+    return { language: ja ? 'ja' : 'en', found: true, answer: '（モック）料金はサイトの料金表のとおりです。お試し導入は1業務・1ヶ月で3万円（税抜）です。社内ナレッジ検索は初期15万円＋月3万円です。', link_ids: ['price'], card_ids: ['price'], suggest_consult: true, followups: ['お試し導入には何が含まれる？', '月額をやめたらどうなる？'], category: '料金' };
   }
   if (/見本|ホームページ|sample|website/i.test(q)) {
     return { language: ja ? 'ja' : 'en', found: true, answer: '（モック）ホームページの制作もお引き受けしています（3万円から）。6つの見本を、下に並べました。どれも架空の会社でつくっています。', link_ids: ['sites'], card_ids: ['samples'], suggest_consult: true, followups: ['ページ数が多いといくら？', 'スマホでも読みやすい？'], category: 'ホームページ' };
