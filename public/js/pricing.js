@@ -9,7 +9,8 @@ const man = (yen) => (yen % 10000 === 0 ? `${yen / 10000}万円` : `${yen.toLoca
 export const TRIAL = { name: 'お試し導入', price: 30000, text: '1業務・1ヶ月' };
 const CREDIT = `初期費用のあるメニューで続ける場合は、お試しの${man(TRIAL.price)}を初期費用に充てます`;
 // 業務の仕組みづくりは、お試しの翌月から1期（3ヶ月）が始まる。お試しの分は月額に充てない
-const NO_CREDIT = `業務の仕組みづくりを続ける場合は、お試しの翌月から1期（3ヶ月）が始まります。お試しの${man(TRIAL.price)}は、1期の月額に充てません`;
+const MENUS_MANUAL_MONTHLY = 30000;
+const NO_CREDIT = `業務の仕組みづくりを続ける場合は、お試しの翌月から1期（3ヶ月）が始まります。お試しの${man(TRIAL.price)}は、1期の月額に充てません。お支払いは毎月${man(MENUS_MANUAL_MONTHLY)}です。お試しから1期の終わりまでの合計は${man(TRIAL.price + MENUS_MANUAL_MONTHLY * 3)}です`;
 
 // サイトの料金表にあり、今回の案で変えていないもの
 export const OTHERS = [
@@ -21,7 +22,7 @@ export const OTHERS = [
 ];
 
 export const MENUS = {
-  manual: { name: '業務の仕組みづくり（手作業を減らす・経理・労務など）', initial: null, monthly: 30000, includes: '仕組みの改善、手順書づくり、月1回の振り返り、3ヶ月ごとに1回のお伺い', renewal: '月額は3ヶ月を1期とした更新です。続けるかは、減った作業時間などの数字で判断していただきます' },
+  manual: { name: '業務の仕組みづくり（手作業を減らす・経理・労務など）', initial: null, monthly: MENUS_MANUAL_MONTHLY, includes: '仕組みの改善、手順書づくり、月1回の振り返り、3ヶ月ごとに1回のお伺い', renewal: '月額は3ヶ月を1期とした更新です。続けるかは、減った作業時間などの数字で判断していただきます' },
   knowledge: { name: '社内ナレッジ検索（外国人スタッフ向けの多言語を含む）', initial: 150000, monthly: 30000, includes: 'システムの利用料、資料の追加・更新、よく聞かれる質問の月次レポート、手順書の改善提案、月1回の打ち合わせ' },
   inn: { name: '宿の多言語対応（返信の下書き＋多言語のよくある質問）', initial: 150000, monthly: 30000, includes: 'システムの利用料、宿の情報の更新（季節ごと）、月次レポート' },
   chatbot: { name: 'Webチャットボット', initial: 100000, monthly: 20000, includes: 'システムの利用料、回答内容の更新（月1回）、月次レポート' },
