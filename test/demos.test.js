@@ -182,6 +182,8 @@ test('チャット：Nodus版の知識に料金（pricing.js）が入り、宿�
   assert.match(price, /お試しの3万円を初期費用に充てます/);
   assert.match(price, /業務の仕組みづくり（手作業を減らす・経理・労務など）：月3万円/);
   assert.match(price, /お試しの3万円は、1期の月額に充てません/);
+  assert.match(price, /業務の仕組みづくり[^\n]*減った作業時間などの数字で判断/);
+  assert.match(price, /月額サービス（[^）]*）について：月額は3ヶ月ごとの更新です。続けるかは、質問の件数/);
   assert.match(price, /初期費用のあるメニューで続ける場合は、お試しの3万円を初期費用に充てます/);
   assert.doesNotMatch(price, /お試し.{0,12}5万円/);
   assert.match(price, /Webチャットボット：初期 10万円＋月2万円/);

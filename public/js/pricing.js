@@ -56,9 +56,9 @@ export function pricingRows() {
 export function pricingKnowledge() {
   const lines = [`${TAX_NOTE}。無料相談（60分）は無料です。`, `${TRIAL.name}：${man(TRIAL.price)}（${TRIAL.text}）。${CREDIT}。${NO_CREDIT}。`];
   for (const m of Object.values(MENUS)) {
-    lines.push(`${m.name}：${m.initial ? `初期 ${man(m.initial)}＋` : ''}月${man(m.monthly)}。月額に含むもの：${m.includes}。`);
+    lines.push(`${m.name}：${m.initial ? `初期 ${man(m.initial)}＋` : ''}月${man(m.monthly)}。月額に含むもの：${m.includes}。${m.renewal ? `${m.renewal}。` : ''}`);
   }
   for (const o of OTHERS) lines.push(`${o.name}：${o.text}。`);
-  lines.push(`${RENEWAL}。${AFTER_STOP}。`);
+  lines.push(`月額サービス（社内ナレッジ検索・宿の多言語対応・Webチャットボット）について：${RENEWAL}。`, `${AFTER_STOP}。`);
   return lines.join('\n');
 }
