@@ -230,7 +230,7 @@ export function buildTakeaway(state) {
   if (r.hours != null) {
     results.push(['月に浮く時間（試算）', `${r.hours}時間`]);
     results.push(['金額に換算すると（試算）', `月 ${yen(r.monthlyValue)}`]);
-    results.push([`${MENUS[d.menu].name}の月額`, `月 ${man(r.monthlyFee)}`]);
+    results.push([`${MENUS[d.menu].name.replace(/（.*?）/g, '')}の月額`, `月 ${man(r.monthlyFee)}`]); // 名前のかっこ書きは省く（料金カードと同じ）
     results.push(['月額の元が取れる時間', `月 ${r.breakEvenHours}時間`]);
   }
   if (r.payback) results.push([r.payback.label, `年に${r.payback.count}${r.payback.unit}（1年目の費用 ${man(r.annualCost)}）`]);

@@ -180,7 +180,9 @@ test('チャット：Nodus版の知識に料金（pricing.js）が入り、宿�
   assert.match(price, /社内ナレッジ検索.*初期 15万円＋月3万円/);
   assert.match(price, /お試し導入：3万円（1業務・1ヶ月）/);
   assert.match(price, /お試しの3万円を初期費用に充てます/);
-  assert.match(price, /手作業を減らす（経理・労務など）：月3万円/);
+  assert.match(price, /業務の仕組みづくり（手作業を減らす・経理・労務など）：月3万円/);
+  assert.match(price, /お試しの3万円は、1期の月額に充てません/);
+  assert.match(price, /初期費用のあるメニューで続ける場合は、お試しの3万円を初期費用に充てます/);
   assert.doesNotMatch(price, /お試し.{0,12}5万円/);
   assert.match(price, /Webチャットボット：初期 10万円＋月2万円/);
   assert.ok(ps.yado.sections.some((s) => s.heading === 'アレルギー'));

@@ -76,6 +76,7 @@ test('持ち帰り1枚：必ず載せる文・前提・実測する項目・料�
   }
   const r = buildTakeaway({ key: 'receipt', values: defaultValues('receipt'), hourValue: 5000, industry: 'accounting', use: '', date: '2026-10-17' });
   assert.deepEqual(r.results.find(([l]) => l.startsWith('月に浮く')), ['月に浮く時間（試算）', '3.3時間']);
+  assert.deepEqual(r.results.find(([l]) => l.endsWith('の月額')), ['業務の仕組みづくりの月額', '月 3万円']);
   assert.ok(r.assumptions.some(([l, v]) => l === 'その作業をする方の1時間の値段' && v === '5,000円'));
   assert.equal(buildTakeaway({ key: 'receipt', values: {}, hourValue: 5000, industry: 'x', use: 'あ'.repeat(150), date: '' }).use.length, 100);
 });

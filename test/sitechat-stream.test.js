@@ -107,6 +107,7 @@ test('料金カードの行は pricing.js から作る', () => {
   assert.deepEqual(rows[0], { name: '無料相談（60分）', price: '無料' });
   assert.deepEqual(rows[1], { name: 'お試し導入（1業務・1ヶ月）', price: '3万円' });
   assert.ok(rows.some((r) => r.name === '社内ナレッジ検索' && r.price === '初期15万円＋月3万円'));
+  assert.ok(rows.some((r) => r.name === '業務の仕組みづくり' && r.price === '月3万円'));
   assert.match(note, /税抜/);
   assert.deepEqual(profiles.soegi.cards.price.rows, rows);
 });
